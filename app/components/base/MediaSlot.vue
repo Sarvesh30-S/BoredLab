@@ -35,6 +35,28 @@ const spec = computed(() => getMediaSlot(props.slotId))
 const resolvedRatio = computed(() => props.aspectRatio ?? spec.value.aspectRatio)
 const resolvedFit = computed(() => props.fit ?? spec.value.fit ?? 'cover')
 const resolvedFocal = computed(() => props.focalPoint ?? spec.value.focalPoint ?? '50% 50%')
+
+const {
+  public: { mediaBaseUrl },
+} = useRuntimeConfig()
+
+const normalizedMediaBase = computed(() => (mediaBaseUrl || '').replace(/\/+$/, ''))
+
+const resolveMediaUrl = (url: string | null | undefined): string | null => {
+  if (!url) return null
+  if (
+    normalizedMediaBase.value &&
+    url.startsWith('/media/work/') &&
+    url.endsWith('.mp4')
+  ) {
+    return `${normalizedMediaBase.value}${url}`
+  }
+  return url
+}
+
+const resolvedSrc = computed(() => resolveMediaUrl(spec.value.src))
+const resolvedSrcMobile = computed(() => resolveMediaUrl(spec.value.srcMobile))
+const resolvedPoster = computed(() => resolveMediaUrl(spec.value.poster))
 </script>
 
 <template>
@@ -43,17 +65,17 @@ const resolvedFocal = computed(() => props.focalPoint ?? spec.value.focalPoint ?
     :class="{
       'media-slot--fit': isFit,
       'media-slot--overscan': overscan,
-      'media-slot--placeholder': !spec.src,
+      'media-slot--placeholder': !resolvedSrc,
     }"
     :style="!isFit ? { aspectRatio: resolvedRatio } : undefined"
     :data-slot-id="spec.id"
   >
-    <template v-if="spec.src">
+    <template v-if="resolvedSrc">
       <BaseVideo
         v-if="spec.kind === 'video'"
-        :src="spec.src"
-        :src-mobile="spec.srcMobile"
-        :poster="spec.poster"
+        :src="resolvedSrc"
+        :src-mobile="resolvedSrcMobile"
+        :poster="resolvedPoster"
         :alt="spec.alt"
         :is-fit="isFit"
         :fit="resolvedFit"
@@ -66,7 +88,7 @@ const resolvedFocal = computed(() => props.focalPoint ?? spec.value.focalPoint ?
       />
       <BaseImage
         v-else
-        :src="spec.src"
+        :src="resolvedSrc"
         :alt="spec.alt"
         :is-fit="isFit"
         :fit="resolvedFit"

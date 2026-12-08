@@ -6,6 +6,12 @@ export default defineNuxtConfig({
     compatibilityVersion: 4,
   },
 
+  runtimeConfig: {
+    public: {
+      mediaBaseUrl: '',
+    },
+  },
+
   components: [
     {
       path: '~/components',
