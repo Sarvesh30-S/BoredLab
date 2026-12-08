@@ -12,6 +12,14 @@ export default defineNuxtConfig({
     },
   },
 
+  $production: {
+    runtimeConfig: {
+      public: {
+        mediaBaseUrl: 'https://github.com/Sarvesh30-S/BoredLab/releases/download/media-v1',
+      },
+    },
+  },
+
   components: [
     {
       path: '~/components',
