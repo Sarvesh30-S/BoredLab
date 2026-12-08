@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { findProjectBySlug, getProjectBySlug } from '~/data/projects'
+import { getProjectProcess } from '~/data/process'
 
 definePageMeta({
   validate: (route) => !!findProjectBySlug(String(route.params.slug ?? '')),
@@ -8,6 +9,7 @@ definePageMeta({
 const route = useRoute()
 const project = computed(() => getProjectBySlug(String(route.params.slug ?? '')))
 const nextProject = computed(() => getProjectBySlug(project.value.nextSlug))
+const process = computed(() => getProjectProcess(project.value.slug))
 
 useHead({
   title: () => `${project.value.title} | The Bored Lab`,
@@ -77,6 +79,9 @@ useHead({
 
       <!-- 4. Draggable Horizontal Slider -->
       <ModuleSlider label="KEY FRAMES &amp; STUDIES" :frames="project.frames" />
+
+      <!-- Pre-production process from the approval sheets (projects that have it) -->
+      <CaseProcess v-if="process" :process="process" :code="project.code" />
 
       <!-- 5. The Crew (Inline Flow) -->
       <section id="case-crew" class="module-crew gutters">

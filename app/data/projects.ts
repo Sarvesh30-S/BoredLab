@@ -13,6 +13,8 @@ export interface ProjectModuleFrame {
 export interface ProjectCaseStudy {
   slug: string
   id: string
+  /** Short file-name code used in captions, e.g. TBL/ES/... */
+  code: string
   title: string
   client: string
   tagline: string
@@ -50,9 +52,7 @@ function framesFor(code: string, files: string[]): ProjectModuleFrame[] {
 
 const STUDIO = { role: 'Production Studio', name: 'Boredlabs | AI Film Studio' }
 
-type ProjectInput = Omit<ProjectCaseStudy, 'id' | 'videoSlotId' | 'frames' | 'nextSlug' | 'duration'> & {
-  code: string
-}
+type ProjectInput = Omit<ProjectCaseStudy, 'id' | 'videoSlotId' | 'frames' | 'nextSlug' | 'duration'>
 
 const INPUT: ProjectInput[] = [
   {
@@ -289,6 +289,7 @@ const INPUT: ProjectInput[] = [
 
 export const PROJECTS: ProjectCaseStudy[] = INPUT.map(({ code, ...p }, idx, all) => ({
   ...p,
+  code,
   id: String(idx + 1).padStart(2, '0'),
   duration: findFilm(p.films[0]!)?.duration ?? '',
   videoSlotId: filmSlotId(p.films[0]!),
