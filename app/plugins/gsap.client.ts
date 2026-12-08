@@ -1,0 +1,111 @@
+import gsap from 'gsap'
+import { CustomEase } from 'gsap/CustomEase'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { SplitText } from 'gsap/SplitText'
+import Lenis from 'lenis'
+
+export default defineNuxtPlugin(() => {
+  gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase)
+
+  CustomEase.create('expoOut', '0.19, 1, 0.22, 1')
+  CustomEase.create('pageOut', '0.44, 0.14, 0.28, 1')
+
+  gsap.defaults({
+    ease: 'power2.out',
+  })
+
+  gsap.registerEffect({
+    name: 'blink',
+    extendTimeline: true,
+    defaults: { hasClearProps: false },
+    effect: (targets: gsap.TweenTarget, config: { hasClearProps?: boolean }) =>
+      gsap
+        .timeline()
+        .set(targets, { opacity: 0 }, 0)
+        .set(targets, { opacity: 1 }, 0.09)
+        .set(targets, { opacity: 0 }, 0.15)
+        .set(targets, { opacity: 1, clearProps: config.hasClearProps ? 'opacity' : '' }, 0.21),
+  })
+
+  gsap.registerEffect({
+    name: 'blinkOnce',
+    extendTimeline: true,
+    defaults: { hasClearProps: false },
+    effect: (targets: gsap.TweenTarget, config: { hasClearProps?: boolean }) =>
+      gsap
+        .timeline()
+        .set(targets, { opacity: 0 }, 0)
+        .set(targets, { opacity: 1, clearProps: config.hasClearProps ? 'opacity' : '' }, 0.09),
+  })
+
+  gsap.registerEffect({
+    name: 'blinkIn',
+    extendTimeline: true,
+    defaults: { hasClearProps: false },
+    effect: (targets: gsap.TweenTarget, config: { hasClearProps?: boolean }) =>
+      gsap
+        .timeline()
+        .set(targets, { opacity: 0 }, 0)
+        .set(targets, { opacity: 1 }, 0.09)
+        .set(targets, { opacity: 0 }, 0.15)
+        .set(targets, { opacity: 1, clearProps: config.hasClearProps ? 'opacity' : '' }, 0.21),
+  })
+
+  gsap.registerEffect({
+    name: 'blinkOut',
+    extendTimeline: true,
+    defaults: { hasClearProps: false },
+    effect: (targets: gsap.TweenTarget, config: { hasClearProps?: boolean }) =>
+      gsap
+        .timeline()
+        .set(targets, { opacity: 0 }, 0)
+        .set(targets, { opacity: 1 }, 0.09)
+        .set(targets, { opacity: 0, clearProps: config.hasClearProps ? 'opacity' : '' }, 0.15),
+  })
+
+  if (typeof window !== 'undefined') {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual'
+    }
+    window.scrollTo(0, 0)
+    document.fonts?.ready.then(() => {
+      ScrollTrigger.refresh()
+    })
+  }
+
+  let lenis: Lenis | null = null
+
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  const isPointerDevice =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches
+
+  if (!prefersReduced && isPointerDevice) {
+    lenis = new Lenis({
+      smoothWheel: true,
+      syncTouch: false,
+      lerp: 0.1,
+      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+    })
+
+    lenis.on('scroll', ScrollTrigger.update)
+
+    gsap.ticker.add((time: number) => {
+      lenis?.raf(time * 1000)
+    })
+
+    gsap.ticker.lagSmoothing(0)
+  }
+
+  return {
+    provide: {
+      gsap,
+      ScrollTrigger,
+      SplitText,
+      lenis,
+    },
+  }
+})

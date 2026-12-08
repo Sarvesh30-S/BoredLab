@@ -1,0 +1,183 @@
+/* Reset & base document rules matching reference 62.5% (1rem = 10px) scale */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  box-sizing: border-box;
+  font-size: 62.5%;
+  height: auto;
+  min-height: 100%;
+}
+
+@media (hover: hover) {
+  html {
+    scrollbar-width: none;
+  }
+
+  ::-webkit-scrollbar {
+    display: none;
+    height: 0;
+    width: 0;
+  }
+}
+
+body {
+  background-color: var(--c-canvas);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  font-size: 1.6rem;
+  font-style: normal;
+  font-weight: 400;
+  height: auto;
+  line-height: 1;
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+main {
+  overflow: clip;
+}
+
+blockquote {
+  quotes: none;
+}
+
+small {
+  font-size: 80%;
+}
+
+ol,
+ul {
+  list-style-type: none;
+}
+
+sub,
+sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+sup {
+  top: -0.5em;
+}
+
+sub {
+  bottom: -0.25em;
+}
+
+a {
+  color: currentColor;
+  text-decoration: none;
+}
+
+address {
+  font-style: normal;
+}
+
+a:active,
+a:hover,
+button,
+input,
+select,
+textarea {
+  outline: 0;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1px auto var(--c-ink-soft);
+}
+
+input,
+textarea {
+  border: none;
+  padding: 0;
+}
+
+button {
+  background-color: transparent;
+  border: none;
+  color: currentColor;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+svg {
+  height: 100%;
+  width: 100%;
+}
+
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+img {
+  border: 0;
+  height: auto;
+  max-width: 100%;
+  vertical-align: middle;
+  width: 100%;
+}
+
+article,
+aside,
+details,
+figcaption,
+figure,
+footer,
+header,
+hgroup,
+main,
+nav,
+section,
+summary {
+  display: block;
+}
+
+fieldset {
+  border: none;
+}
+
+::selection {
+  background-color: var(--c-signal);
+  color: var(--c-paper);
+  text-shadow: none;
+}
+
+::-moz-selection {
+  background-color: var(--c-signal);
+  color: var(--c-paper);
+  text-shadow: none;
+}
+
+/* Lenis helpers */
+.lenis.lenis-stopped,
+.oh {
+  overflow: hidden;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.page-bg {
+  background-color: var(--c-paper);
+}

@@ -1,0 +1,56 @@
+/*
+ * Design Tokens — 1728px Reference Canvas (The Bored Lab)
+ * Retains the exact reference palette, easings, durations, z-index scale, and fluid vw ratios.
+ */
+:root {
+  /* Palette (D3: retained reference colour system) */
+  --c-canvas: #dddee2;
+  --c-paper: #f8f8f8;
+  --c-ink: #0b0b0b;
+  --c-ink-soft: #101010;
+  --c-mist: #e8e9ee;
+  --c-signal: #ff391e;
+  --c-acetate: #ff0000;
+  --c-veil: rgba(222, 223, 227, 0.95);
+  --c-dim: rgba(10, 10, 10, 0.4);
+
+  /* Typography (D2: Inter Variable — closest SIL OFL variable neo-grotesk to DenimWeb) */
+  --font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Canvas & Grid (1728px base) */
+  --canvas-width: 1728;
+  --gutter-mobile: 0.8rem;
+  --gutter-desktop: 0.46296vw; /* 8 / 1728 */
+  --grid-cols-mobile: 5;
+  --grid-cols-desktop: 9;
+
+  /* Easing curves */
+  --ease-expo-out: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-quart-out: cubic-bezier(0.14, 1, 0.34, 1);
+  --ease-page: cubic-bezier(0.44, 0.14, 0.28, 1);
+  --ease-in-out-hard: cubic-bezier(0.9, 0, 0.1, 1);
+  --ease-launch: cubic-bezier(1, 0, 0.25, 0.995);
+  --ease-alt: cubic-bezier(0.43, 0.2, 0.02, 1);
+
+  /* Durations */
+  --dur-micro: 180ms;
+  --dur-dot: 400ms;
+  --dur-color: 600ms;
+  --dur-ui: 800ms;
+  --dur-panel: 1000ms;
+  --dur-launch: 1200ms;
+  --dur-xl: 1400ms;
+
+  /* Z-Index Scale */
+  --z-base: 0;
+  --z-1: 1;
+  --z-2: 2;
+  --z-10: 10;
+  --z-overlay: 110;
+  --z-page-enter: 200;
+  --z-cursor: 400;
+  --z-nav: 500;
+  --z-preloader: 500;
+  --z-header: 600;
+  --z-scrollbar: 999;
+}

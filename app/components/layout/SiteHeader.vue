@@ -1,0 +1,382 @@
+<script setup lang="ts">
+const route = useRoute()
+const { isDone, isHeroVisible } = usePreloader()
+const { theme } = useHeaderTheme()
+
+const isHome = computed(() => route.path === '/')
+const isMobileNavOpen = ref(false)
+
+const navItems = [
+  { label: 'Home', to: '/' },
+  { label: 'Our Work', to: '/work' },
+  { label: 'About', to: '/about' },
+  { label: 'Contact', to: '/contact' },
+]
+
+const toggleMobileNav = () => {
+  isMobileNavOpen.value = !isMobileNavOpen.value
+}
+</script>
+
+<template>
+  <header
+    class="header grid p7 ttu fw440"
+    :class="{
+      'header--visible': isHeroVisible || !isHome,
+      'header--preloader': !isDone,
+      'header--preloader-done': isDone,
+      'header--home': isHome,
+      'header--light': theme === 'light',
+      'header--dark': theme === 'dark',
+      'header--nav-open': isMobileNavOpen,
+    }"
+  >
+    <div class="header-logo">
+      <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Lab — Home">
+        <Wordmark compact class="header-logo__svg" />
+      </NuxtLink>
+    </div>
+
+    <button
+      type="button"
+      class="nav-toggle"
+      :aria-expanded="isMobileNavOpen"
+      aria-label="Open navigation"
+      @click="toggleMobileNav"
+    >
+      <svg class="nav-toggle__svg--burger" viewBox="0 0 52 14" fill="currentColor" aria-hidden="true">
+        <rect x="0" y="2" width="52" height="2" />
+        <rect x="0" y="10" width="52" height="2" />
+      </svg>
+    </button>
+
+    <nav class="nav" :class="{ 'nav--open': isMobileNavOpen }" aria-label="Primary navigation">
+      <div class="nav__wrapper">
+        <ul class="nav__list">
+          <li
+            v-for="item in navItems"
+            :key="item.to"
+            class="nav-item p4"
+          >
+            <NuxtLink
+              :to="item.to"
+              class="link link--has-dot nav-item__link"
+              @click="isMobileNavOpen = false"
+            >
+              <span class="dot dot--8 dot--red dot--filled" aria-hidden="true" />
+              <span class="link__label">{{ item.label }}</span>
+            </NuxtLink>
+            <i class="nav-item__slash" aria-hidden="true">/</i>
+          </li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+</template>
+
+<style scoped>
+.header {
+  left: 0;
+  opacity: 0;
+  position: fixed;
+  right: 0;
+  top: 0.8rem;
+  transition: color 0.6s var(--ease-expo-out), opacity 0.4s var(--ease-expo-out);
+  z-index: var(--z-header);
+}
+
+@media (min-width: 1024px) {
+  .header {
+    top: 0.46296vw;
+  }
+}
+
+.header--visible {
+  opacity: 1;
+}
+
+.header--preloader {
+  pointer-events: none;
+}
+
+.header--preloader-done {
+  pointer-events: unset;
+}
+
+.header--light {
+  color: var(--c-paper);
+}
+
+.header--dark {
+  color: var(--c-ink);
+}
+
+.header--dark .nav,
+.header--dark .nav-item__link,
+.header--dark .nav-item__slash {
+  color: var(--c-ink);
+}
+
+.header--nav-open {
+  color: var(--c-paper);
+}
+
+.header-logo {
+  align-items: center;
+  color: currentColor;
+  column-gap: 0.8rem;
+  display: flex;
+  grid-column: 1 / span 4;
+  position: relative;
+  z-index: var(--z-header);
+}
+
+@media (min-width: 1024px) {
+  .header-logo {
+    column-gap: 0.46296vw;
+    grid-column-end: span 2;
+  }
+}
+
+.header-logo__link {
+  color: currentColor;
+  display: flex;
+  height: 2.2rem;
+  width: 12.6rem;
+}
+
+@media (min-width: 1024px) {
+  .header-logo__link {
+    height: 1.27315vw;
+    width: 7.29167vw;
+  }
+}
+
+.header-logo__svg {
+  height: 100%;
+  transition: color 0.6s var(--ease-expo-out);
+  width: 100%;
+}
+
+.dot {
+  display: flex;
+  position: relative;
+}
+
+.dot--border {
+  border: 0.1rem solid;
+  border-radius: 50%;
+}
+
+.dot--8 {
+  height: 0.8rem;
+  width: 0.8rem;
+}
+
+@media (min-width: 1024px) {
+  .dot--8 {
+    height: 0.46296vw;
+    width: 0.46296vw;
+  }
+}
+
+.dot--red {
+  color: var(--c-signal);
+}
+
+.dot::before {
+  background-color: currentColor;
+  border-radius: 50%;
+  content: '';
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+.dot--filled::before {
+  opacity: 1;
+}
+
+.nav-toggle {
+  color: currentColor;
+  display: flex;
+  position: absolute;
+  right: 0.8rem;
+  top: 0;
+  z-index: var(--z-header);
+}
+
+@media (min-width: 1024px) {
+  .nav-toggle {
+    display: none;
+  }
+}
+
+.nav-toggle__svg--burger {
+  height: 1.4rem;
+  width: 5.2rem;
+}
+
+.nav {
+  color: currentColor;
+  z-index: var(--z-nav);
+}
+
+@media (max-width: 1023px) {
+  .nav {
+    background-color: var(--c-canvas);
+    color: var(--c-paper);
+    inset: 0;
+    pointer-events: none;
+    position: fixed;
+    transform: translate(20%, -110%) rotate(8deg);
+    transition: transform 0.8s var(--ease-in-out-hard);
+  }
+
+  .nav--open {
+    pointer-events: all;
+    transform: translate(0) rotate(0);
+    transition-timing-function: var(--ease-quart-out);
+  }
+}
+
+@media (min-width: 1024px) {
+  .nav {
+    display: flex;
+    grid-column: 5 / span 5;
+    justify-content: flex-end;
+    margin-right: 0.46296vw;
+  }
+}
+
+.nav__wrapper {
+  display: flex;
+}
+
+@media (min-width: 1024px) {
+  .nav__wrapper {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 1023px) {
+  .nav__wrapper {
+    flex-direction: column;
+    height: 100%;
+    position: relative;
+    transform: translate(30%, -80%) rotate(14deg);
+    transition: transform 0.8s var(--ease-in-out-hard);
+  }
+
+  .nav__wrapper::before {
+    background-color: var(--c-signal);
+    content: '';
+    inset: 0;
+    position: absolute;
+  }
+
+  .nav--open .nav__wrapper {
+    transform: translate(0) rotate(0);
+    transition-delay: 0.1s;
+    transition-timing-function: var(--ease-quart-out);
+  }
+}
+
+.nav__list {
+  display: flex;
+  flex-direction: column;
+  padding: 7rem 0.8rem;
+  position: relative;
+  row-gap: 0.2rem;
+  z-index: 1;
+}
+
+@media (min-width: 1024px) {
+  .nav__list {
+    flex-direction: row;
+    padding: unset;
+  }
+}
+
+.nav-item {
+  display: flex;
+}
+
+@media (max-width: 1023px) {
+  .nav-item.p4 {
+    font-size: 4.6rem;
+    font-weight: 470;
+    letter-spacing: -0.03em;
+    line-height: 0.8;
+  }
+}
+
+@media (min-width: 1024px) {
+  .nav-item {
+    transition: transform 0.6s var(--ease-expo-out);
+  }
+
+  .header--preloader-done .nav-item .dot {
+    transition-delay: 0.2s;
+  }
+
+  .nav-item:last-child .nav-item__slash {
+    display: none;
+  }
+}
+
+.nav-item__slash {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .nav-item__slash {
+    color: currentColor;
+    display: flex;
+    padding: 0 0.2em;
+    transition: color 0.6s var(--ease-expo-out);
+  }
+}
+
+.link {
+  color: currentColor;
+  cursor: pointer;
+  display: flex;
+  position: relative;
+}
+
+.link--has-dot {
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .link--has-dot {
+    align-items: baseline;
+    column-gap: 0.28935vw;
+  }
+}
+
+.link .dot {
+  transform: scale(0);
+  transition: transform 0.4s var(--ease-expo-out), color 0.6s var(--ease-expo-out);
+}
+
+.link.router-link-active .dot,
+.link.router-link-exact-active .dot {
+  transform: scale(1);
+}
+
+@media (min-width: 1024px) {
+  .header--preloader .nav-item__link .dot--red,
+  .header--preloader .nav-item__link.router-link-active,
+  .header--preloader .nav-item__link.router-link-exact-active {
+    color: var(--c-paper);
+  }
+
+  .nav-item__link.router-link-active,
+  .nav-item__link.router-link-exact-active {
+    color: var(--c-signal);
+  }
+}
+</style>

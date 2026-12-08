@@ -1,0 +1,44 @@
+export default defineNuxtConfig({
+  compatibilityDate: '2025-04-01',
+  devtools: { enabled: false },
+
+  future: {
+    compatibilityVersion: 4,
+  },
+
+  components: [
+    {
+      path: '~/components',
+      pathPrefix: false,
+    },
+  ],
+
+  typescript: {
+    strict: true,
+    typeCheck: false,
+  },
+
+  css: [
+    '@fontsource-variable/inter',
+    '~/assets/styles/reset.css',
+    '~/assets/styles/tokens.css',
+    '~/assets/styles/typography.css',
+    '~/assets/styles/grid.css',
+    '~/assets/styles/transitions.css',
+  ],
+
+  app: {
+    pageTransition: {
+      name: 'page',
+      mode: 'in-out',
+    },
+    head: {
+      htmlAttrs: { lang: 'en' },
+      title: 'The Bored Lab',
+      meta: [
+        { charset: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      ],
+    },
+  },
+})

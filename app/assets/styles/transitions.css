@@ -1,0 +1,147 @@
+/*
+ * Global Vue/Nuxt Route & Panel Transitions
+ */
+
+/* Default rotated-sheet page transition (mode: in-out) */
+.page-enter-active {
+  left: 0;
+  position: fixed;
+  top: 0;
+  transform-origin: top right;
+  transition: transform 0.8s var(--ease-page);
+  width: 100%;
+  z-index: var(--z-page-enter);
+}
+
+.page-enter-from {
+  transform: translate(-10%, 105lvh) rotate(-4deg);
+}
+
+.page-leave-active {
+  position: relative;
+  transform-origin: center top;
+  transition: transform 0.78s var(--ease-page);
+  z-index: -2;
+}
+
+.page-leave-to {
+  transform: translateY(-25lvh) rotate(4deg);
+}
+
+.transition-overlay {
+  background-color: var(--c-dim);
+  inset: 0;
+  position: fixed;
+  z-index: -1;
+}
+
+/* Fade transition */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.6s linear;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* Work filters & layout transitions */
+.filters-enter-active,
+.filters-leave-active {
+  transition: transform 0.8s var(--ease-quart-out);
+}
+
+.filters-enter-from,
+.filters-leave-to {
+  transform: translate(-50%, 115%) rotate(8deg);
+}
+
+@media (min-width: 1024px) {
+  .filters-enter-from,
+  .filters-leave-to {
+    transform: translate(-10%, 115%) rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work-layout-leave-active {
+    transition: transform 0.75s var(--ease-quart-out) 0.6s;
+  }
+
+  .work-layout-enter-active {
+    left: 0;
+    position: absolute;
+    top: 0;
+    transition: transform 0.8s var(--ease-quart-out) 0.6s;
+    width: 100%;
+    z-index: var(--z-10);
+  }
+}
+
+.work-layout-enter-from {
+  transform: translate(20%, 120lvh) rotate(8deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cursor-image-enter-active {
+    transition: transform 0.4s var(--ease-expo-out);
+    z-index: 1;
+  }
+}
+
+.cursor-image-enter-from {
+  opacity: 0;
+  transform: translateY(10%) rotate(2deg);
+}
+
+.cursor-image-leave-to {
+  opacity: 0;
+}
+
+/* Case study panels */
+@media (prefers-reduced-motion: no-preference) {
+  .case-team-enter-active,
+  .case-team-leave-active {
+    transition: transform 1s var(--ease-expo-out);
+  }
+
+  .case-team-enter-from,
+  .case-team-leave-to {
+    transform: translate(15%, 120%) rotate(-10deg);
+  }
+
+  .case-dn-enter-active,
+  .case-dn-leave-active {
+    transition: transform 1s var(--ease-expo-out);
+  }
+
+  .case-dn-enter-from,
+  .case-dn-leave-to {
+    transform: translate(-15%, 115%) rotate(10deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .case-dn-enter-active .director-note__fig,
+  .case-dn-leave-active .director-note__fig {
+    transition-delay: 0.2s;
+  }
+
+  .case-dn-enter-active .director-note__overlay,
+  .case-dn-leave-active .director-note__overlay {
+    transition-delay: 0.4s;
+  }
+
+  .case-dn-enter-from .director-note__fig,
+  .case-dn-enter-from .director-note__overlay {
+    transform: translate(-70%, 100%) rotate(6deg);
+  }
+}
+
+/* Status blink keyframe */
+@keyframes blink182 {
+  50% {
+    visibility: hidden;
+  }
+}

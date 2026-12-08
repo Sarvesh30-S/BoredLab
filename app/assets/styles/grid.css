@@ -1,0 +1,72 @@
+/*
+ * Layout Grid & Shared Surface Utilities
+ * <1024px (mobile + tablet): 5 columns, 0.8rem (8px) gap & side padding
+ * >=1024px (desktop): 9 columns, 0.46296vw (8px @ 1728px) gap & side padding
+ */
+
+.grid {
+  display: grid;
+  gap: 0 var(--gutter-mobile);
+  grid-template-columns: repeat(var(--grid-cols-mobile), 1fr);
+  margin: 0 auto;
+  padding: 0 var(--gutter-mobile);
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    gap: 0 var(--gutter-desktop);
+    grid-template-columns: repeat(var(--grid-cols-desktop), 1fr);
+    padding: 0 var(--gutter-desktop);
+  }
+}
+
+.gutters {
+  padding: 0 var(--gutter-mobile);
+}
+
+@media (min-width: 1024px) {
+  .gutters {
+    padding: 0 var(--gutter-desktop);
+  }
+}
+
+/* Acetate red tint layer over media */
+.acetate {
+  background-color: var(--c-acetate);
+  inset: 0;
+  mix-blend-mode: multiply;
+  position: absolute;
+}
+
+/* Signal-red loading fill behind media */
+.bg-loading .base-image,
+.bg-loading .base-video {
+  position: relative;
+}
+
+.bg-loading .base-image::before,
+.bg-loading .base-video::before {
+  background-color: var(--c-signal);
+  content: '';
+  inset: 0;
+  position: absolute;
+  transition: opacity 0.2s 0.3s;
+  z-index: 1;
+}
+
+.bg-loading .base-image--loaded::before,
+.bg-loading .base-video--loaded::before {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* TextSplitter state */
+.text-splitter {
+  display: block;
+  opacity: 0;
+}
+
+.text-splitter--splitted {
+  opacity: 1;
+}

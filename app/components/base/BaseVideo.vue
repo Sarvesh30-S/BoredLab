@@ -1,0 +1,163 @@
+<script setup lang="ts">
+const props = withDefaults(
+  defineProps<{
+    src: string
+    srcMobile?: string | null
+    poster?: string | null
+    alt?: string
+    isFit?: boolean
+    fit?: 'cover' | 'contain'
+    focalPoint?: string
+    autoplay?: boolean
+    autoplayInView?: boolean
+    loop?: boolean
+    muted?: boolean
+    controls?: boolean
+  }>(),
+  {
+    srcMobile: null,
+    poster: null,
+    alt: '',
+    isFit: true,
+    fit: 'cover',
+    focalPoint: '50% 50%',
+    autoplay: false,
+    autoplayInView: true,
+    loop: true,
+    muted: true,
+    controls: false,
+  },
+)
+
+const isLoaded = ref(false)
+const videoRef = ref<HTMLVideoElement | null>(null)
+const { reducedMotion } = useReducedMotion()
+const isMobile = ref(false)
+
+const resolvedSrc = computed(() => {
+  if (isMobile.value && props.srcMobile) return props.srcMobile
+  return props.src
+})
+
+const onReady = () => {
+  isLoaded.value = true
+}
+
+let observer: IntersectionObserver | null = null
+
+const updateViewport = () => {
+  if (import.meta.client) {
+    isMobile.value = window.innerWidth < 1024
+  }
+}
+
+onMounted(() => {
+  updateViewport()
+  window.addEventListener('resize', updateViewport, { passive: true })
+
+  const el = videoRef.value
+  if (!el) return
+
+  if (el.readyState >= 2) {
+    isLoaded.value = true
+  }
+
+  if (props.autoplay && !reducedMotion.value) {
+    el.play().catch(() => {})
+  }
+
+  if (props.autoplayInView && !reducedMotion.value) {
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!videoRef.value) continue
+          if (entry.isIntersecting) {
+            videoRef.value.play().catch(() => {})
+          } else {
+            videoRef.value.pause()
+          }
+        }
+      },
+      { threshold: 0.25 },
+    )
+    observer.observe(el)
+  }
+})
+
+watch(
+  () => props.autoplay,
+  (playing) => {
+    const el = videoRef.value
+    if (!el || reducedMotion.value) return
+    if (playing) {
+      el.play().catch(() => {})
+    } else {
+      el.pause()
+    }
+  },
+)
+
+onUnmounted(() => {
+  window.removeEventListener('resize', updateViewport)
+  observer?.disconnect()
+  observer = null
+})
+</script>
+
+<template>
+  <div
+    class="base-video"
+    :class="{
+      'base-video--fit': isFit,
+      'base-video--loaded': isLoaded,
+    }"
+  >
+    <video
+      ref="videoRef"
+      :src="resolvedSrc"
+      :poster="poster ?? undefined"
+      :aria-label="alt || undefined"
+      :autoplay="autoplay && !reducedMotion"
+      :loop="loop"
+      :muted="muted"
+      :controls="controls"
+      playsinline
+      disablepictureinpicture
+      controlslist="nodownload noplaybackrate"
+      preload="metadata"
+      :style="{
+        objectFit: fit,
+        objectPosition: focalPoint,
+      }"
+      @loadeddata="onReady"
+      @canplay="onReady"
+    />
+  </div>
+</template>
+
+<style scoped>
+.base-video {
+  display: flex;
+  position: relative;
+}
+
+.base-video--fit {
+  height: 100%;
+  width: 100%;
+}
+
+.base-video video {
+  height: 100%;
+  left: 0;
+  opacity: 0;
+  position: absolute;
+  top: 0;
+  transition: opacity 0.6s var(--ease-quart-out);
+  width: 100%;
+  z-index: 2;
+}
+
+.base-video--loaded video {
+  opacity: 1;
+}
+</style>

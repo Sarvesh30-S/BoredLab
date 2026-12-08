@@ -1,0 +1,325 @@
+<script setup lang="ts">
+interface FeaturedProject {
+  id: string
+  title: string
+  slug: string
+  slotId: string
+}
+
+const projects: FeaturedProject[] = [
+  {
+    id: '01',
+    title: 'Neeman',
+    slug: '/work/neeman',
+    slotId: 'VID-FEATURED-01',
+  },
+  {
+    id: '02',
+    title: 'Eclipse Solaire',
+    slug: '/work/eclipse-solaire',
+    slotId: 'VID-FEATURED-02',
+  },
+  {
+    id: '03',
+    title: 'Upstox',
+    slug: '/work/upstox',
+    slotId: 'VID-FEATURED-03',
+  },
+]
+
+const sectionRef = ref<HTMLElement | null>(null)
+const scrollerRefs = ref<HTMLElement[]>([])
+const wrapperRefs = ref<HTMLElement[]>([])
+const figWrapperRefs = ref<HTMLElement[]>([])
+const activeIndex = ref<number>(-1)
+
+useScrollTrigger(
+  ({ gsap, ScrollTrigger }) => {
+    projects.forEach((_, idx) => {
+      const triggerEl = scrollerRefs.value[idx]
+      const wrapperEl = wrapperRefs.value[idx]
+      const figWrapperEl = figWrapperRefs.value[idx]
+      if (!triggerEl || !wrapperEl || !figWrapperEl) return
+
+      const isLast = idx === projects.length - 1
+
+      // Active state & video playback tracking
+      ScrollTrigger.create({
+        trigger: triggerEl,
+        start: 'top center',
+        end: 'bottom center',
+        onEnter: () => {
+          activeIndex.value = idx
+        },
+        onEnterBack: () => {
+          activeIndex.value = idx
+        },
+        onLeaveBack: () => {
+          if (idx === 0) activeIndex.value = -1
+        },
+      })
+
+      // Card entrance (15deg rotated cel entering from bottom-right).
+      // Every card, including the first, uses the same range and offsets.
+      const enterTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: triggerEl,
+          start: 'top bottom',
+          end: 'top top',
+          scrub: true,
+        },
+      })
+
+      enterTl
+        .fromTo(
+          wrapperEl,
+          {
+            yPercent: 110,
+            xPercent: 15,
+            rotate: 15,
+            transformOrigin: 'top left',
+          },
+          {
+            yPercent: 0,
+            xPercent: 0,
+            rotate: 0,
+            force3D: true,
+            ease: 'none',
+          },
+          0,
+        )
+        .fromTo(
+          figWrapperEl,
+          {
+            yPercent: 130,
+            xPercent: 20,
+            rotate: 15,
+          },
+          {
+            yPercent: 0,
+            xPercent: 0,
+            rotate: 0,
+            force3D: true,
+            ease: 'none',
+          },
+          0.06,
+        )
+
+      // Card exit: the title sheet tilts up-left and away while the video
+      // only drifts slightly, so the next card stacks over it like a cel.
+      const exitTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: triggerEl,
+          start: 'top top+=1',
+          end: 'bottom top',
+          scrub: true,
+        },
+      })
+
+      exitTl.to(
+        wrapperEl,
+        {
+          yPercent: isLast ? 50 : -80,
+          xPercent: isLast ? -10 : -25,
+          rotate: isLast ? -3 : -7,
+          force3D: true,
+          ease: 'none',
+        },
+        0,
+      ).to(
+        figWrapperEl,
+        {
+          yPercent: isLast ? 40 : -50,
+          xPercent: isLast ? -2.5 : -5,
+          rotate: isLast ? -2 : -5,
+          force3D: true,
+          ease: 'none',
+        },
+        0,
+      )
+    })
+  },
+  { scope: sectionRef },
+)
+</script>
+
+<template>
+  <section ref="sectionRef" class="home-featured-work">
+    <!-- Scroll spacers (3 x 100lvh) -->
+    <div
+      v-for="(item, idx) in projects"
+      :key="`spacer-${item.id}`"
+      :ref="(el) => { if (el) scrollerRefs[idx] = el as HTMLElement }"
+      class="home-featured-work__scroller"
+      aria-hidden="true"
+    />
+
+    <!-- Sticky 100lvh stage -->
+    <div class="home-featured-work__wrapper">
+      <div class="home-featured-work__sticky">
+        <article
+          v-for="(item, idx) in projects"
+          :key="item.id"
+          class="home-featured-work-asset"
+          :class="{ 'home-featured-work-asset--active': activeIndex === idx }"
+        >
+          <div
+            :ref="(el) => { if (el) wrapperRefs[idx] = el as HTMLElement }"
+            class="home-featured-work-asset__wrapper"
+          >
+            <div class="home-featured-work-asset__title-wrapper gutters">
+              <h2 class="home-featured-work-asset__title h2--s letter-N">
+                {{ item.title }}
+              </h2>
+              <div class="home-featured-work-asset__cta">
+                <ArrowLink :to="item.slug" label="View project" />
+              </div>
+            </div>
+            <FieldGuide />
+          </div>
+
+          <div
+            :ref="(el) => { if (el) figWrapperRefs[idx] = el as HTMLElement }"
+            class="home-featured-work-asset__fig-wrapper"
+          >
+            <NuxtLink
+              :to="item.slug"
+              class="home-featured-work-asset__fig-link"
+              data-cursor="View project"
+              :aria-label="`View case study ${item.title}`"
+            >
+              <figure class="home-featured-work-asset__fig bg-loading">
+                <MediaSlot
+                  :slot-id="item.slotId"
+                  :autoplay="activeIndex === idx"
+                  :autoplay-in-view="false"
+                  :loop="true"
+                  :muted="true"
+                />
+              </figure>
+            </NuxtLink>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.home-featured-work {
+  overflow: clip;
+  position: relative;
+}
+
+@media (min-width: 1024px) {
+  .home-featured-work {
+    overflow: inherit;
+  }
+}
+
+.home-featured-work__scroller {
+  height: 100lvh;
+  opacity: 0;
+  pointer-events: none;
+  position: relative;
+  width: 3rem;
+  z-index: 2;
+}
+
+.home-featured-work__wrapper {
+  inset: 0;
+  position: absolute;
+}
+
+.home-featured-work__sticky {
+  height: 100lvh;
+  overflow: hidden;
+  position: sticky;
+  top: 0;
+}
+
+.home-featured-work-asset {
+  height: 100dvh;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 100%;
+  z-index: 2;
+}
+
+.home-featured-work-asset--active {
+  pointer-events: all;
+}
+
+.home-featured-work-asset__wrapper {
+  background-color: var(--c-veil);
+  height: 100%;
+  position: relative;
+}
+
+.home-featured-work-asset__title-wrapper {
+  align-items: flex-end;
+  display: flex;
+  height: 24%;
+  justify-content: space-between;
+  padding-bottom: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .home-featured-work-asset__title-wrapper {
+    height: auto;
+    padding-bottom: unset;
+    padding-top: 2.31481vw;
+  }
+}
+
+@media (max-width: 767px) {
+  .home-featured-work-asset__title {
+    max-width: 60%;
+  }
+
+  .home-featured-work-asset__title.h2--s {
+    font-size: 3.4rem;
+  }
+
+  .home-featured-work-asset__cta :deep(.arrow-link.p1) {
+    font-size: 1.8rem;
+  }
+
+  .home-featured-work-asset__cta :deep(.arrow-link__svg) {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-featured-work-asset__cta {
+    padding-bottom: 0.46296vw;
+  }
+}
+
+.home-featured-work-asset__fig-wrapper {
+  height: 100%;
+  left: 0;
+  position: absolute;
+  top: 24%;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .home-featured-work-asset__fig-wrapper {
+    top: 16%;
+  }
+}
+
+.home-featured-work-asset__fig {
+  height: 100%;
+  -webkit-mask-image: -webkit-radial-gradient(#fff, #000);
+}
+
+.home-featured-work-asset__fig-link {
+  inset: 0;
+  position: absolute;
+  z-index: 3;
+}
+</style>

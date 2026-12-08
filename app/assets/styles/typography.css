@@ -1,0 +1,306 @@
+/*
+ * Typography Scale & Optical Kerning (1728px canvas)
+ * Mobile (<1024px): rem (1rem = 10px)
+ * Desktop (>=1024px / >=1240px): fluid vw proportional to 1728px canvas
+ */
+
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+h1,
+h2,
+h3,
+h4,
+h5 {
+  font-weight: 470;
+}
+
+.h1,
+h1 {
+  font-size: 7.2rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
+}
+
+@media (min-width: 1024px) {
+  .h1,
+  h1 {
+    font-size: 12.15278vw; /* 210px @ 1728 */
+  }
+}
+
+.h2,
+h2 {
+  font-size: 4rem;
+  font-weight: 440;
+  letter-spacing: -0.03em;
+  line-height: 0.85;
+}
+
+@media (min-width: 1024px) {
+  .h2,
+  h2 {
+    font-size: 7.40741vw; /* 128px @ 1728 */
+    font-weight: 470;
+  }
+}
+
+.h2--s {
+  font-size: 4rem;
+  font-weight: 440;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
+}
+
+@media (min-width: 1024px) {
+  .h2--s {
+    font-size: 5.55556vw; /* 96px @ 1728 */
+    font-weight: 470;
+  }
+}
+
+.h3,
+h3 {
+  font-size: 3.2rem;
+  font-weight: 470;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+}
+
+@media (min-width: 1024px) {
+  .h3,
+  h3 {
+    font-size: 3.7037vw; /* 64px @ 1728 */
+  }
+}
+
+.h3--tight {
+  letter-spacing: -0.03em;
+}
+
+.h4,
+h4 {
+  font-size: 2.4rem;
+  font-weight: 470;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+}
+
+@media (min-width: 1024px) {
+  .h4,
+  h4 {
+    font-size: 2.77778vw; /* 48px @ 1728 */
+  }
+}
+
+.h5,
+h5 {
+  font-size: 3.2rem;
+  font-weight: 440;
+  letter-spacing: -0.03em;
+  line-height: 0.85;
+}
+
+@media (min-width: 1024px) {
+  .h5,
+  h5 {
+    font-size: 2.31481vw; /* 40px @ 1728 */
+  }
+}
+
+.p1 {
+  font-size: 2.4rem;
+  font-weight: 440;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+}
+
+@media (min-width: 1024px) {
+  .p1 {
+    font-size: 1.85185vw; /* 32px @ 1728 */
+    font-weight: 470;
+    line-height: 1.1;
+  }
+}
+
+.p2 {
+  font-size: 2.4rem;
+  font-weight: 470;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+@media (min-width: 1024px) {
+  .p2 {
+    font-size: 1.62037vw; /* 28px @ 1728 */
+  }
+}
+
+.p3 {
+  font-size: 1.6rem;
+  font-weight: 470;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+@media (min-width: 1024px) {
+  .p3 {
+    font-size: 1.38889vw; /* 24px @ 1728 */
+  }
+}
+
+.p4 {
+  font-size: 1.4rem;
+  font-weight: 470;
+  letter-spacing: -0.01em;
+  line-height: 0.85;
+}
+
+@media (min-width: 1024px) {
+  .p4 {
+    font-size: 1.27315vw; /* 22px @ 1728 */
+    font-weight: 440;
+  }
+}
+
+.p5 {
+  font-size: 2rem;
+  font-weight: 440;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+@media (min-width: 1024px) {
+  .p5 {
+    font-size: 1.15741vw; /* 20px @ 1728 */
+  }
+}
+
+.p6 {
+  font-size: 1.6rem;
+  font-weight: 440;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+@media (min-width: 1024px) {
+  .p6 {
+    font-size: 0.92593vw; /* 16px @ 1728 */
+  }
+}
+
+.p7 {
+  font-size: 1.2rem;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  line-height: 1.1667;
+}
+
+@media (min-width: 1240px) {
+  .p7 {
+    font-size: 0.69444vw; /* 12px @ 1728 */
+  }
+}
+
+.p8 {
+  font-size: 1rem;
+  font-weight: 440;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+@media (min-width: 1240px) {
+  .p8 {
+    font-size: 0.5787vw; /* 10px @ 1728 */
+  }
+}
+
+.fw300 { font-weight: 300; }
+.fw440 { font-weight: 440; }
+.fw470 { font-weight: 470; }
+.fw500 { font-weight: 500; }
+.ttu { text-transform: uppercase; }
+
+.slash-light em,
+.slash-light i {
+  font-style: normal;
+  font-weight: 300;
+}
+
+/* Optical left-edge kerning per leading character (desktop >= 1024px) */
+@media (min-width: 1024px) {
+  .letter-A { margin-left: -0.01em; }
+  .letter-a { margin-left: -0.032em; }
+  .letter-B { margin-left: -0.07em; }
+  .letter-b { margin-left: -0.06em; }
+  .letter-C { margin-left: -0.036em; }
+  .letter-c { margin-left: -0.032em; }
+  .letter-D { margin-left: -0.07em; }
+  .letter-d { margin-left: -0.032em; }
+  .letter-E { margin-left: -0.07em; }
+  .letter-e { margin-left: -0.032em; }
+  .letter-F { margin-left: -0.07em; }
+  .letter-f { margin-left: -0.006em; }
+  .letter-G { margin-left: -0.036em; }
+  .letter-g { margin-left: -0.02em; }
+  .letter-H { margin-left: -0.07em; }
+  .letter-h { margin-left: -0.06em; }
+  .letter-I { margin-left: -0.07em; }
+  .letter-i { margin-left: -0.054em; }
+  .letter-J { margin-left: -0.023em; }
+  .letter-j { margin-left: 0.052em; }
+  .letter-K { margin-left: -0.07em; }
+  .letter-k { margin-left: -0.06em; }
+  .letter-L { margin-left: -0.07em; }
+  .letter-l { margin-left: -0.06em; }
+  .letter-M { margin-left: -0.068em; }
+  .letter-m { margin-left: -0.06em; }
+  .letter-N { margin-left: -0.07em; }
+  .letter-n { margin-left: -0.06em; }
+  .letter-O { margin-left: -0.036em; }
+  .letter-o { margin-left: -0.03em; }
+  .letter-P { margin-left: -0.07em; }
+  .letter-p { margin-left: -0.06em; }
+  .letter-Q { margin-left: -0.034em; }
+  .letter-q { margin-left: -0.035em; }
+  .letter-R { margin-left: -0.07em; }
+  .letter-r { margin-left: -0.06em; }
+  .letter-S { margin-left: -0.034em; }
+  .letter-s { margin-left: -0.028em; }
+  .letter-T { margin-left: -0.016em; }
+  .letter-t { margin-left: -0.006em; }
+  .letter-U { margin-left: -0.062em; }
+  .letter-u { margin-left: -0.054em; }
+  .letter-V,
+  .letter-v { margin-left: -0.01em; }
+  .letter-W { margin-left: -0.015em; }
+  .letter-w { margin-left: -0.014em; }
+  .letter-X { margin-left: -0.003em; }
+  .letter-Y { margin-left: -0.015em; }
+  .letter-y { margin-left: -0.008em; }
+  .letter-Z { margin-left: -0.022em; }
+  .letter-z { margin-left: -0.024em; }
+  .letter-0 { margin-left: -0.042em; }
+  .letter-1 { margin-left: -0.015em; }
+  .letter-2 { margin-left: -0.038em; }
+  .letter-3 { margin-left: -0.036em; }
+  .letter-4 { margin-left: -0.028em; }
+  .letter-5 { margin-left: -0.036em; }
+  .letter-6 { margin-left: -0.042em; }
+  .letter-7 { margin-left: -0.012em; }
+  .letter-8 { margin-left: -0.038em; }
+  .letter-9 { margin-left: -0.042em; }
+}
+
+.letter-special {
+  margin-top: 0.24em;
+}
+
+@media (min-width: 1024px) {
+  .letter-special {
+    margin-top: 0.2em;
+  }
+}
