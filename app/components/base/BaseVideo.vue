@@ -81,7 +81,7 @@ onMounted(() => {
     el.play().catch(() => {})
   }
 
-  if (props.autoplayInView && canAmbientPlay()) {
+  if (canAmbientPlay()) {
     preloadObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -92,10 +92,12 @@ onMounted(() => {
           }
         }
       },
-      { rootMargin: '700px 0px' },
+      { rootMargin: '800px 0px' },
     )
     preloadObserver.observe(el)
+  }
 
+  if (props.autoplayInView && canAmbientPlay()) {
     observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -184,6 +186,7 @@ onUnmounted(() => {
   opacity: 0;
   position: absolute;
   top: 0;
+  transform: translateZ(0);
   transition: opacity 0.6s var(--ease-quart-out);
   width: 100%;
   z-index: 2;
