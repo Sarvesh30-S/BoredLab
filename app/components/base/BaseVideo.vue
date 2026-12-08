@@ -30,6 +30,7 @@ const props = withDefaults(
 )
 
 const isLoaded = ref(false)
+const isNearViewport = ref(false)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const { reducedMotion } = useReducedMotion()
 const isMobile = ref(false)
@@ -54,6 +55,7 @@ const onReady = () => {
 }
 
 let observer: IntersectionObserver | null = null
+let preloadObserver: IntersectionObserver | null = null
 
 const updateViewport = () => {
   if (import.meta.client) {
@@ -80,11 +82,26 @@ onMounted(() => {
   }
 
   if (props.autoplayInView && canAmbientPlay()) {
+    preloadObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            isNearViewport.value = true
+            preloadObserver?.disconnect()
+            preloadObserver = null
+          }
+        }
+      },
+      { rootMargin: '700px 0px' },
+    )
+    preloadObserver.observe(el)
+
     observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (!videoRef.value) continue
           if (entry.isIntersecting) {
+            isNearViewport.value = true
             videoRef.value.play().catch(() => {})
           } else {
             videoRef.value.pause()
@@ -114,6 +131,8 @@ onUnmounted(() => {
   window.removeEventListener('resize', updateViewport)
   observer?.disconnect()
   observer = null
+  preloadObserver?.disconnect()
+  preloadObserver = null
 })
 </script>
 
@@ -137,7 +156,7 @@ onUnmounted(() => {
       playsinline
       disablepictureinpicture
       controlslist="nodownload noplaybackrate"
-      :preload="poster && !autoplay ? 'none' : 'metadata'"
+      :preload="autoplay || isNearViewport ? 'auto' : 'metadata'"
       :style="{
         objectFit: fit,
         objectPosition: focalPoint,

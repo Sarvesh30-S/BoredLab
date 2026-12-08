@@ -54,6 +54,12 @@ export default defineNuxtConfig({
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ],
+      link: [
+        { rel: 'preconnect', href: 'https://github.com' },
+        { rel: 'preconnect', href: 'https://release-assets.githubusercontent.com', crossorigin: '' },
+        { rel: 'dns-prefetch', href: 'https://github.com' },
+        { rel: 'dns-prefetch', href: 'https://release-assets.githubusercontent.com' },
+      ],
       script: [
         {
           innerHTML:
