@@ -167,6 +167,14 @@ export default defineNuxtPlugin((nuxtApp) => {
       })
     }
 
+    /*
+     * Re-measure ScrollTriggers once, when the rotated-sheet transition has
+     * landed. Measuring at page:finish too would run mid-slide (the incoming
+     * page is still fixed and moving, so the numbers are wrong anyway) and
+     * force a full layout during the animation. A fallback covers navigations
+     * that finish without a transition.
+     */
+    let fallbackTimer = 0
     nuxtApp.hook('page:finish', () => {
       if (!window.location.hash) {
         if (lenis) {
@@ -175,10 +183,14 @@ export default defineNuxtPlugin((nuxtApp) => {
           window.scrollTo(0, 0)
         }
       }
-      refreshAfterNavigation()
+      window.clearTimeout(fallbackTimer)
+      fallbackTimer = window.setTimeout(refreshAfterNavigation, 1500)
     })
 
-    nuxtApp.hook('page:transition:finish', refreshAfterNavigation)
+    nuxtApp.hook('page:transition:finish', () => {
+      window.clearTimeout(fallbackTimer)
+      refreshAfterNavigation()
+    })
   }
 
   return {

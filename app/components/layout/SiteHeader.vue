@@ -240,6 +240,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   z-index: var(--z-header);
 }
 
+/* Invisible hit area: the drawn icon is 52x14, a thumb needs ~44px */
+.nav-toggle::before {
+  content: '';
+  inset: -1.6rem -0.8rem;
+  position: absolute;
+}
+
 .nav-toggle__bar {
   transform-box: fill-box;
   transform-origin: center;

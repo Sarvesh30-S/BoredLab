@@ -10,6 +10,9 @@ export interface ProjectModuleFrame {
   caption: string
 }
 
+/** Optional case-page modules: 2-up stills, carousel, key-frames slider, crew credits */
+export type CaseModule = 'stillPair' | 'carousel' | 'slider' | 'crew'
+
 export interface ProjectCaseStudy {
   slug: string
   id: string
@@ -29,6 +32,8 @@ export interface ProjectCaseStudy {
   films: string[]
   /** Shown in the home "Highlights" stack */
   featured?: boolean
+  /** Case-page still modules to leave out for this project */
+  hiddenModules?: CaseModule[]
   intro: string
   overview: string
   assignment: string
@@ -58,6 +63,7 @@ const INPUT: ProjectInput[] = [
   {
     slug: 'eclipse-solaire',
     code: 'ES',
+    hiddenModules: ['stillPair', 'carousel', 'slider', 'crew'],
     title: 'Eclipse Solaire',
     client: 'Eclipse Solaire',
     tagline: '“Two Pop Changes Everything” · Brand Film + Vertical Concepts',

@@ -57,6 +57,15 @@ const onReady = () => {
 let observer: IntersectionObserver | null = null
 let preloadObserver: IntersectionObserver | null = null
 
+/* Navigation started: this video belongs to the page that is about to slide
+   away, so stop decoding it and leave the frames to the incoming page. Videos
+   on the new page mount after this hook and are unaffected. */
+const stopOnLeave = useNuxtApp().hook('page:start', () => {
+  observer?.disconnect()
+  observer = null
+  videoRef.value?.pause()
+})
+
 const updateViewport = () => {
   if (import.meta.client) {
     isMobile.value = window.innerWidth < 1024
@@ -130,6 +139,7 @@ watch(
 )
 
 onUnmounted(() => {
+  stopOnLeave()
   window.removeEventListener('resize', updateViewport)
   observer?.disconnect()
   observer = null

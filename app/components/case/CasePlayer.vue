@@ -94,7 +94,6 @@ useScrollTrigger(
       >
         <span class="player-alt__meta player-alt__meta--left p7 ttu fw440">{{ project.slateMetaLeft }}</span>
         <span class="player-alt__meta player-alt__meta--center p7 ttu fw440">{{ project.duration }}</span>
-        <span class="player-alt__meta player-alt__meta--right p7 ttu fw440">&copy; MMXXVI</span>
         <h2 class="player-alt__title h2">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -295,16 +294,6 @@ useScrollTrigger(
     display: flex;
     left: 50%;
     transform: translate(-50%);
-  }
-}
-
-.player-alt__meta--right {
-  right: 0.4rem;
-}
-
-@media (min-width: 768px) {
-  .player-alt__meta--right {
-    right: 0.23148vw;
   }
 }
 

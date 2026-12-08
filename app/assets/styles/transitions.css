@@ -11,6 +11,10 @@
   transition: transform 0.8s var(--ease-page);
   width: 100%;
   z-index: var(--z-page-enter);
+  /* Only the first screen of the incoming page is ever visible while it
+     slides in: clip it so the browser paints one viewport, not the whole page */
+  height: 100lvh;
+  overflow: hidden;
 }
 
 .page-enter-from {

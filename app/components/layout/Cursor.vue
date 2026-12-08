@@ -41,6 +41,9 @@ const resolveLabel = () => {
   }
 }
 
+/* One frame of work: lerp towards the pointer and hit-test at most once. The
+   loop sleeps once the label has caught up, so an idle page costs no frames. */
+let needsResolve = false
 const render = () => {
   const ease = reducedMotion.value ? 1 : LERP
   currentX += (targetX - currentX) * ease
@@ -48,7 +51,17 @@ const render = () => {
   if (cursorRef.value) {
     cursorRef.value.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`
   }
-  rafId = requestAnimationFrame(render)
+  if (needsResolve) {
+    needsResolve = false
+    resolveLabel()
+  }
+  const moving = Math.abs(targetX - currentX) + Math.abs(targetY - currentY) > 0.1
+  rafId = moving ? requestAnimationFrame(render) : 0
+}
+
+const wake = (resolve = false) => {
+  if (resolve) needsResolve = true
+  if (!rafId) rafId = requestAnimationFrame(render)
 }
 
 const onPointerMove = (e: PointerEvent) => {
@@ -61,7 +74,7 @@ const onPointerMove = (e: PointerEvent) => {
     currentY = targetY
     hasPointer = true
   }
-  resolveLabel()
+  wake(true)
 }
 
 const onPointerOut = (e: PointerEvent) => {
@@ -74,7 +87,9 @@ const onPointerOut = (e: PointerEvent) => {
 
 // Content moves under a still pointer while scrolling (e.g. the featured
 // work cards), so re-check what's under it.
-const onScroll = () => resolveLabel()
+const onScroll = () => {
+  if (hasPointer) wake(true)
+}
 
 onMounted(() => {
   enabled = window.matchMedia('(hover: hover)').matches
@@ -82,7 +97,6 @@ onMounted(() => {
   window.addEventListener('pointermove', onPointerMove, { passive: true })
   document.addEventListener('pointerout', onPointerOut)
   window.addEventListener('scroll', onScroll, { passive: true })
-  rafId = requestAnimationFrame(render)
 })
 
 onUnmounted(() => {

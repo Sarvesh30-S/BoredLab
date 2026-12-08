@@ -65,7 +65,7 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
     srcMobile: null,
-    poster: null,
+    poster: '/media/video/vid-home-hero-poster.jpg',
     alt: 'The Bored Lab showreel preview',
   },
   'VID-REEL-FULL': {
@@ -77,7 +77,7 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     fit: 'contain',
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
-    poster: null,
+    poster: '/media/video/vid-home-hero-poster.jpg',
     alt: 'The Bored Lab full showreel',
   },
   'IMG-NEWS-01': {

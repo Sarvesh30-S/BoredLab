@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { findProjectBySlug, getProjectBySlug } from '~/data/projects'
+import { findProjectBySlug, getProjectBySlug, type CaseModule } from '~/data/projects'
 import { getProjectProcess } from '~/data/process'
 
 definePageMeta({
@@ -10,6 +10,7 @@ const route = useRoute()
 const project = computed(() => getProjectBySlug(String(route.params.slug ?? '')))
 const nextProject = computed(() => getProjectBySlug(project.value.nextSlug))
 const process = computed(() => getProjectProcess(project.value.slug))
+const shows = (m: CaseModule) => !project.value.hiddenModules?.includes(m)
 
 useHead({
   title: () => `${project.value.title} | The Bored Lab`,
@@ -62,7 +63,7 @@ useHead({
     <!-- Module Factory -->
     <div class="module-factory">
       <!-- 1. Side-by-Side 2-Up Square Figures -->
-      <section class="module-sbs gutters">
+      <section v-if="shows('stillPair')" class="module-sbs gutters">
         <figure v-for="frame in project.frames.slice(0, 2)" :key="`sbs-${frame.slotId}`" class="module-sbs__fig">
           <MediaSlot :slot-id="frame.slotId" :is-fit="true" />
         </figure>
@@ -75,16 +76,16 @@ useHead({
       </section>
 
       <!-- 3. Interactive Carousel + Fanned Thumbnails -->
-      <ModuleCarousel :frames="project.frames" />
+      <ModuleCarousel v-if="shows('carousel')" :frames="project.frames" />
 
       <!-- 4. Draggable Horizontal Slider -->
-      <ModuleSlider label="KEY FRAMES &amp; STUDIES" :frames="project.frames" />
+      <ModuleSlider v-if="shows('slider')" label="KEY FRAMES &amp; STUDIES" :frames="project.frames" />
 
       <!-- Pre-production process from the approval sheets (projects that have it) -->
       <CaseProcess v-if="process" :process="process" :code="project.code" />
 
       <!-- 5. The Crew (Inline Flow) -->
-      <section id="case-crew" class="module-crew gutters">
+      <section v-if="shows('crew')" id="case-crew" class="module-crew gutters">
         <p class="section-title p7 ttu fw440">/ BEHIND THE LAB</p>
         <h2 class="h1 module-crew__title">The Crew</h2>
         <p class="p3 fw470 slash-light module-team">

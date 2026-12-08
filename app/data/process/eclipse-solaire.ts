@@ -31,11 +31,11 @@ export const ECLIPSE_SOLAIRE_PROCESS: ProjectProcess = {
     why:
       'Most sunscreen films argue protection; most tinted-skincare films stop at a before-and-after of the face. This one makes the benefit bigger than the skin: the flush becomes a mood that spreads and gets passed on, so Blush Pop reads as something you feel, not a step you apply.',
     rules: [
-      { term: 'Start state', text: 'Soft whites, pale greys, washed-out tones. Bright, never dark.' },
-      { term: 'One exception', text: 'The Matte Effect tube is in true colour from the first frame.' },
-      { term: 'Bloom', text: 'Colour spreads outward from her: first cheek, then second, then in her wake outdoors.' },
-      { term: 'End state', text: 'Blush pink on walls, objects and light. Premium and soft, never cartoonish.' },
-      { term: 'Passing it on', text: 'The second girl stays monochrome until she touches the tube.' },
+      { term: 'Start state', text: 'Soft whites, pale greys, washed-out tones. Bright, never dark.', swatch: 'grey', scenes: ['01', '02'] },
+      { term: 'One exception', text: 'The Matte Effect tube is in true colour from the first frame.', swatch: 'dot', scenes: ['01', '02'] },
+      { term: 'Bloom', text: 'Colour spreads outward from her: first cheek, then second, then in her wake outdoors.', swatch: 'half', scenes: ['03', '04', '06', '07'] },
+      { term: 'End state', text: 'Blush pink on walls, objects and light. Premium and soft, never cartoonish.', swatch: 'pink', scenes: ['05', '07', '09'] },
+      { term: 'Passing it on', text: 'The second girl stays monochrome until she touches the tube.', swatch: 'pass', scenes: ['08'] },
     ],
     format: 'Horizontal AI film · approx. 30 sec',
   },

@@ -134,6 +134,7 @@ useScrollTrigger(
             <h1 class="h1 case-hero__title">{{ project.title }}</h1>
 
             <button
+              v-if="!project.hiddenModules?.includes('crew')"
               type="button"
               class="case-hero__crew-link"
               @click="isTeamOpen = true"

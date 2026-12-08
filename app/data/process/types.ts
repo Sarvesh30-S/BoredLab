@@ -3,6 +3,14 @@ export interface ProcessScene { n: string; title: string; tc: string; colour: st
 export interface ProcessSheet { src: string; caption: string }
 export interface ProcessCompare { mono: string; bloom: string }
 
+/** A colour rule; swatch draws its chip, scenes are the storyboard beats it governs */
+export interface ProcessRule {
+  term: string
+  text: string
+  swatch?: 'grey' | 'dot' | 'half' | 'pink' | 'pass'
+  scenes?: string[]
+}
+
 export interface ProjectProcess {
   intro: string
   chapters: { id: string; label: string }[]
@@ -12,7 +20,7 @@ export interface ProjectProcess {
     overview: string
     idea: string
     why: string
-    rules: { term: string; text: string }[]
+    rules: ProcessRule[]
     format: string
   }
   storyboard: ProcessScene[]

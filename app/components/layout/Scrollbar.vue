@@ -3,10 +3,20 @@ const handleRef = ref<HTMLElement | null>(null)
 const thumbHeight = ref(48)
 const thumbY = ref(0)
 
+/* Page and window heights are measured only when the layout resizes, so the
+   scroll handler never forces a layout read mid-scroll. */
+let docHeight = 0
+let winHeight = 0
+const measure = () => {
+  docHeight = document.documentElement.scrollHeight
+  winHeight = window.innerHeight
+  update()
+}
+
+let ro: ResizeObserver | null = null
+
 const update = () => {
   if (!import.meta.client) return
-  const docHeight = document.documentElement.scrollHeight
-  const winHeight = window.innerHeight
   if (docHeight <= winHeight) {
     thumbHeight.value = winHeight
     thumbY.value = 0
@@ -21,17 +31,21 @@ const update = () => {
   thumbY.value = progress * (winHeight - h)
 }
 
-useWindowResize(update)
+useWindowResize(measure)
 
 onMounted(() => {
   if (!import.meta.client) return
-  update()
+  measure()
   window.addEventListener('scroll', update, { passive: true })
+  // Page content grows/shrinks (navigation, tabs, lazy media): re-measure then
+  ro = new ResizeObserver(measure)
+  ro.observe(document.body)
 })
 
 onUnmounted(() => {
   if (!import.meta.client) return
   window.removeEventListener('scroll', update)
+  ro?.disconnect()
 })
 </script>
 
