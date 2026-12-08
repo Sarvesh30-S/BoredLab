@@ -87,7 +87,7 @@ const onHoverOut = (idx: number) => {
               <span><em>/</em> {{ post.category }} <em>/</em> {{ post.date }}</span>
             </div>
 
-            <h3 class="news-item__title h4 ttu">
+            <h3 class="news-item__title h5 ttu">
               {{ post.title }}
             </h3>
 
@@ -117,7 +117,7 @@ const onHoverOut = (idx: number) => {
 }
 
 .home-featured-news__header {
-  margin-bottom: 15.8rem;
+  margin-bottom: 4rem;
   padding-top: 0.8rem;
 }
 

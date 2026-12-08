@@ -16,6 +16,19 @@ const navItems = [
 const toggleMobileNav = () => {
   isMobileNavOpen.value = !isMobileNavOpen.value
 }
+
+// Never leave the full-screen phone menu open behind a new page, and let
+// Escape (hardware keyboards, accessibility tools) dismiss it.
+watch(() => route.path, () => {
+  isMobileNavOpen.value = false
+})
+
+const onKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') isMobileNavOpen.value = false
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
@@ -40,13 +53,14 @@ const toggleMobileNav = () => {
     <button
       type="button"
       class="nav-toggle"
+      :class="{ 'nav-toggle--open': isMobileNavOpen }"
       :aria-expanded="isMobileNavOpen"
-      aria-label="Open navigation"
+      :aria-label="isMobileNavOpen ? 'Close navigation' : 'Open navigation'"
       @click="toggleMobileNav"
     >
       <svg class="nav-toggle__svg--burger" viewBox="0 0 52 14" fill="currentColor" aria-hidden="true">
-        <rect x="0" y="2" width="52" height="2" />
-        <rect x="0" y="10" width="52" height="2" />
+        <rect class="nav-toggle__bar nav-toggle__bar--top" x="0" y="2" width="52" height="2" />
+        <rect class="nav-toggle__bar nav-toggle__bar--bottom" x="0" y="10" width="52" height="2" />
       </svg>
     </button>
 
@@ -198,12 +212,29 @@ const toggleMobileNav = () => {
 }
 
 .nav-toggle {
+  border: 0;
   color: currentColor;
   display: flex;
+  line-height: 0;
+  padding: 0;
   position: absolute;
   right: 0.8rem;
   top: 0;
   z-index: var(--z-header);
+}
+
+.nav-toggle__bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.35s var(--ease-expo-out);
+}
+
+.nav-toggle--open .nav-toggle__bar--top {
+  transform: translateY(4px) rotate(12deg);
+}
+
+.nav-toggle--open .nav-toggle__bar--bottom {
+  transform: translateY(-4px) rotate(-12deg);
 }
 
 @media (min-width: 1024px) {
@@ -303,6 +334,15 @@ const toggleMobileNav = () => {
 }
 
 @media (max-width: 1023px) {
+  .nav__list {
+    row-gap: 0.4rem;
+  }
+
+  /* 37px -> 45px rows: comfortable thumb targets in the open menu */
+  .nav-item__link {
+    padding: 0.4rem 0;
+  }
+
   .nav-item.p4 {
     font-size: 4.6rem;
     font-weight: 470;

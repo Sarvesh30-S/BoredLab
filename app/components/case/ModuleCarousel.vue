@@ -46,7 +46,7 @@ const fanAngles = [-8, -2, 4, 10]
           :class="{ 'is-active': activeIdx === idx }"
           @click="selectFrame(idx)"
         >
-          <span>{{ frame.caption }}</span>
+          <span class="module-carousel-nav__caption">{{ frame.caption }}</span>
           <span v-if="activeIdx === idx" class="module-carousel-nav__marker" aria-hidden="true">&#9664;</span>
         </button>
       </div>
@@ -76,7 +76,8 @@ const fanAngles = [-8, -2, 4, 10]
 .module-carousel {
   display: grid;
   gap: 2.4rem 0.8rem;
-  grid-template-columns: 1fr;
+  /* minmax(0, …) so long captions cannot widen the column past the screen */
+  grid-template-columns: minmax(0, 1fr);
   padding-bottom: 10rem;
 }
 
@@ -124,7 +125,25 @@ const fanAngles = [-8, -2, 4, 10]
   color: var(--c-paper);
 }
 
+/* Captions are long file paths with no spaces: keep each row to one line and
+   truncate instead of pushing the row off-screen on phones. */
+.module-carousel-nav__caption {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .module-carousel-nav__nav-btn.p1 {
+    font-size: 1.6rem;
+    min-height: 4.4rem;
+  }
+}
+
 .module-carousel-nav__marker {
+  flex-shrink: 0;
+  margin-left: 0.8rem;
   font-size: 0.7em;
 }
 

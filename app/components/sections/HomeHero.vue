@@ -9,9 +9,16 @@ const acetateRef = ref<HTMLElement | null>(null)
 
 const isVisible = ref(true)
 const isVideoPlaying = ref(true)
+// When returning to `/` after the initial preloader already ran and unmounted
+// the previous hero instance, render the Wordmark directly inside .home-hero__wrapper.
+const showFallbackWordmark = ref(isDone.value)
 
 onMounted(() => {
   markHeroVisible()
+  setTheme('light')
+  if (isDone.value && wrapperRef.value && wrapperRef.value.children.length === 0) {
+    showFallbackWordmark.value = true
+  }
 })
 
 useScrollTrigger(
@@ -103,7 +110,10 @@ useScrollTrigger(
       ref="wrapperRef"
       class="home-hero__wrapper"
     >
-      <!-- Preloader re-parents .preloader__wrapper (Wordmark + ®) here on completion -->
+      <div v-if="showFallbackWordmark" class="home-hero__wordmark">
+        <Wordmark class="home-hero__logo" />
+      </div>
+      <!-- Otherwise Preloader re-parents .preloader__wrapper (Wordmark + ®) here on initial load -->
     </div>
   </section>
 </template>
@@ -165,6 +175,17 @@ useScrollTrigger(
   .home-hero__wrapper {
     padding: 0 1.27315vw 1.27315vw;
   }
+}
+
+.home-hero__wordmark {
+  margin-top: auto;
+  position: relative;
+  width: 100%;
+}
+
+.home-hero__logo {
+  height: auto;
+  width: 100%;
 }
 
 .home-hero__wrapper :deep(svg) {

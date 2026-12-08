@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { FEATURED_PROJECTS } from '~/data/projects'
+
 interface FeaturedProject {
   id: string
   title: string
@@ -6,26 +8,12 @@ interface FeaturedProject {
   slotId: string
 }
 
-const projects: FeaturedProject[] = [
-  {
-    id: '01',
-    title: 'Neeman',
-    slug: '/work/neeman',
-    slotId: 'VID-FEATURED-01',
-  },
-  {
-    id: '02',
-    title: 'Eclipse Solaire',
-    slug: '/work/eclipse-solaire',
-    slotId: 'VID-FEATURED-02',
-  },
-  {
-    id: '03',
-    title: 'Upstox',
-    slug: '/work/upstox',
-    slotId: 'VID-FEATURED-03',
-  },
-]
+const projects: FeaturedProject[] = FEATURED_PROJECTS.map((p, idx) => ({
+  id: String(idx + 1).padStart(2, '0'),
+  title: p.title,
+  slug: `/work/${p.slug}`,
+  slotId: p.videoSlotId,
+}))
 
 const sectionRef = ref<HTMLElement | null>(null)
 const scrollerRefs = ref<HTMLElement[]>([])

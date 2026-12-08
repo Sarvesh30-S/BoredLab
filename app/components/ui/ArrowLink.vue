@@ -106,7 +106,7 @@ withDefaults(
   }
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (min-width: 1024px) {
   .arrow-link:hover::after {
     transform: scaleX(0);
     transform-origin: right;
@@ -158,7 +158,7 @@ withDefaults(
   display: none;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (min-width: 1024px) {
   .arrow-link__svg--clone {
     display: flex;
     left: 0;
@@ -188,7 +188,7 @@ withDefaults(
 }
 
 .arrow-link__count {
-  font-size: 0.8rem;
+  font-size: 1.1rem;
   font-weight: 440;
   letter-spacing: -0.01em;
   line-height: 1.75;

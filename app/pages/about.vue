@@ -56,11 +56,14 @@ useScrollTrigger(
 
     // Intro paper sheet rotates in and settles at a slight angle.
     if (introRef.value && introSheetRef.value) {
+      // On phones a 2.2deg tilt swings the lower copy into the left screen
+      // edge, so the sheet settles flatter there.
+      const isPhone = window.matchMedia('(max-width: 1023px)').matches
       gsap.fromTo(
         introSheetRef.value,
-        { rotate: 8, xPercent: 6 },
+        { rotate: isPhone ? 5 : 8, xPercent: 6 },
         {
-          rotate: 2.2,
+          rotate: isPhone ? 0.8 : 2.2,
           xPercent: 0,
           ease: 'none',
           scrollTrigger: {
@@ -252,6 +255,14 @@ useScrollTrigger(
   z-index: 1;
 }
 
+/* The card bleeds 6vw past the right edge on phones; keep its last label
+   ("Boredlabs © MMXXVI") on screen. */
+@media (max-width: 1023px) {
+  .about-hero__fg-header {
+    padding-right: calc(6vw + 0.8rem);
+  }
+}
+
 @media (min-width: 1024px) {
   .about-hero__fg-header {
     padding: 0.46296vw;
@@ -279,9 +290,15 @@ useScrollTrigger(
   margin-left: 4vw;
   padding-bottom: 8rem;
   padding-top: 0.8rem;
-  transform: rotate(2.2deg);
+  transform: rotate(0.8deg);
   transform-origin: 0 0;
   width: 110%;
+}
+
+@media (min-width: 1024px) {
+  .about-intro__sheet {
+    transform: rotate(2.2deg);
+  }
 }
 
 @media (min-width: 1024px) {

@@ -25,6 +25,7 @@ export default defineNuxtConfig({
     '~/assets/styles/typography.css',
     '~/assets/styles/grid.css',
     '~/assets/styles/transitions.css',
+    '~/assets/styles/mobile.css',
   ],
 
   app: {

@@ -79,7 +79,7 @@ useScrollTrigger(
     ScrollTrigger.create({
       trigger: heroRef.value,
       start: 'top top',
-      end: 'bottom top+=140',
+      end: 'bottom top+=32',
       onEnter: () => setTheme(isTeamOpen.value ? 'dark' : 'light'),
       onEnterBack: () => {
         setTheme(isTeamOpen.value ? 'dark' : 'light')

@@ -34,6 +34,16 @@ const videoRef = ref<HTMLVideoElement | null>(null)
 const { reducedMotion } = useReducedMotion()
 const isMobile = ref(false)
 
+/**
+ * Data-saver / slow-network mode. The work films are full-quality masters
+ * (tens to hundreds of MB), so on a phone with Save-Data on or a 2G/3G
+ * connection the ambient, muted loops stay on their poster frame. Films the
+ * visitor explicitly opens (rendered with controls) still play.
+ */
+const isLite = ref(false)
+
+const canAmbientPlay = () => !reducedMotion.value && (!isLite.value || props.controls)
+
 const resolvedSrc = computed(() => {
   if (isMobile.value && props.srcMobile) return props.srcMobile
   return props.src
@@ -55,6 +65,9 @@ onMounted(() => {
   updateViewport()
   window.addEventListener('resize', updateViewport, { passive: true })
 
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean, effectiveType?: string } }).connection
+  isLite.value = !!conn && (!!conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType ?? ''))
+
   const el = videoRef.value
   if (!el) return
 
@@ -62,11 +75,11 @@ onMounted(() => {
     isLoaded.value = true
   }
 
-  if (props.autoplay && !reducedMotion.value) {
+  if (props.autoplay && canAmbientPlay()) {
     el.play().catch(() => {})
   }
 
-  if (props.autoplayInView && !reducedMotion.value) {
+  if (props.autoplayInView && canAmbientPlay()) {
     observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -88,7 +101,7 @@ watch(
   () => props.autoplay,
   (playing) => {
     const el = videoRef.value
-    if (!el || reducedMotion.value) return
+    if (!el || !canAmbientPlay()) return
     if (playing) {
       el.play().catch(() => {})
     } else {
@@ -109,7 +122,7 @@ onUnmounted(() => {
     class="base-video"
     :class="{
       'base-video--fit': isFit,
-      'base-video--loaded': isLoaded,
+      'base-video--loaded': isLoaded || !!poster,
     }"
   >
     <video
@@ -124,7 +137,7 @@ onUnmounted(() => {
       playsinline
       disablepictureinpicture
       controlslist="nodownload noplaybackrate"
-      preload="metadata"
+      :preload="poster && !autoplay ? 'none' : 'metadata'"
       :style="{
         objectFit: fit,
         objectPosition: focalPoint,

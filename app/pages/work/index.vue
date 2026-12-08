@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PROJECTS } from '~/data/projects'
+import { filmOrientation, findFilm } from '~/data/work-films'
 
 useHead({ title: 'Our Work | The Bored Lab' })
 
@@ -10,15 +11,25 @@ onMounted(() => setTheme('dark'))
 
 // Reference grid rhythm (9-col desktop grid): a 4:3 item next to a 16:9 item,
 // then a full-width item, then rows of three. Repeats for longer lists.
+// Landscape films follow the rhythm; portrait films (9:16, 3:4 reels) take a
+// narrow 2-col slot at their true ratio so they are never cropped to landscape.
 const SPAN_PATTERN = [5, 4, 9, 3, 3, 3] as const
 
-const items = computed(() =>
-  PROJECTS.map((project, idx) => ({
-    project,
-    span: SPAN_PATTERN[idx % SPAN_PATTERN.length]!,
-    index: String(idx + 1).padStart(2, '0'),
-  })),
-)
+const items = computed(() => {
+  let landscapeIdx = 0
+  return PROJECTS.map((project, idx) => {
+    const film = findFilm(project.films[0]!)
+    const portrait = !!film && filmOrientation(film) === 'portrait'
+    const span = portrait ? 2 : SPAN_PATTERN[landscapeIdx++ % SPAN_PATTERN.length]!
+    return {
+      project,
+      span,
+      portrait,
+      ratio: film ? `${film.width} / ${film.height}` : undefined,
+      index: String(idx + 1).padStart(2, '0'),
+    }
+  })
+})
 const total = String(PROJECTS.length).padStart(2, '0')
 
 const onBackToTop = () => scrollTo(0, { duration: 1.2 })
@@ -36,7 +47,7 @@ const onBackToTop = () => scrollTo(0, { duration: 1.2 })
           v-for="item in items"
           :key="item.project.slug"
           class="work-grid-item"
-          :class="`work-grid-item--col-${item.span}`"
+          :class="[`work-grid-item--col-${item.span}`, { 'work-grid-item--portrait': item.portrait }]"
         >
           <NuxtLink
             :to="`/work/${item.project.slug}`"
@@ -49,7 +60,10 @@ const onBackToTop = () => scrollTo(0, { duration: 1.2 })
               <span>{{ item.project.year }}</span>
             </div>
 
-            <figure class="work-grid-item__fig bg-loading">
+            <figure
+              class="work-grid-item__fig bg-loading"
+              :style="item.portrait ? { aspectRatio: item.ratio } : undefined"
+            >
               <MediaSlot
                 :slot-id="item.project.videoSlotId"
                 :autoplay-in-view="true"
@@ -138,7 +152,16 @@ const onBackToTop = () => scrollTo(0, { duration: 1.2 })
   width: 100%;
 }
 
+/* Portrait reels: 3 of 5 mobile columns instead of a full-width tall card */
+.work-grid-item--portrait {
+  grid-column: span 3;
+}
+
 @media (min-width: 1024px) {
+  .work-grid-item--col-2 {
+    grid-column: span 2;
+  }
+
   .work-grid-item--col-3 {
     grid-column: span 3;
   }

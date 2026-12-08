@@ -149,6 +149,12 @@ useScrollTrigger(
     margin-left: -0.8rem;
     margin-right: -0.8rem;
   }
+
+  /* Reference phone layout: the reel is a tall full-bleed portrait frame
+     (390:783, ~753px on a 375px phone), the landscape reel cropped to fill. */
+  .player-alt--forced-ar .player-alt__fig {
+    aspect-ratio: 390 / 783;
+  }
 }
 
 @media (min-width: 768px) {
@@ -183,6 +189,17 @@ useScrollTrigger(
   transform: translate(-50%, -50%);
   width: 16.9rem;
   z-index: 2;
+}
+
+@media (max-width: 767px) {
+  .player-alt--forced-ar .player-alt__content-wrapper {
+    width: 30.3rem;
+  }
+
+  .player-alt--forced-ar .player-alt__title-svg {
+    height: 4.4rem;
+    width: 3.8rem;
+  }
 }
 
 @media (min-width: 768px) {

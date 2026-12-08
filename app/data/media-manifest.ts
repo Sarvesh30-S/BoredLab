@@ -1,3 +1,5 @@
+import { WORK_FILMS, filmSlotId, stillSlotId } from './work-films'
+
 export type MediaKind = 'video' | 'image' | 'illustration' | 'logo'
 
 export interface MediaSlotSpec {
@@ -17,7 +19,7 @@ export interface MediaSlotSpec {
   alt?: string
 }
 
-export const MEDIA_MANIFEST: Record<string, MediaSlotSpec> = {
+const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
   'VID-HOME-HERO': {
     id: 'VID-HOME-HERO',
     kind: 'video',
@@ -30,45 +32,6 @@ export const MEDIA_MANIFEST: Record<string, MediaSlotSpec> = {
     srcMobile: null,
     poster: null,
     alt: 'The Bored Lab showreel montage',
-  },
-  'VID-FEATURED-01': {
-    id: 'VID-FEATURED-01',
-    kind: 'video',
-    aspectRatio: '16 / 9',
-    recommendedSize: '1920x1080 + 1280x720 MP4 (loop, muted)',
-    description: 'Featured work card 01 — Neeman',
-    fit: 'cover',
-    focalPoint: '50% 50%',
-    src: '/media/video/vid-featured-01.mp4',
-    srcMobile: null,
-    poster: null,
-    alt: 'Neeman',
-  },
-  'VID-FEATURED-02': {
-    id: 'VID-FEATURED-02',
-    kind: 'video',
-    aspectRatio: '16 / 9',
-    recommendedSize: '1920x1080 + 1280x720 MP4 (loop, muted)',
-    description: 'Featured work card 02 — Eclipse Solaire',
-    fit: 'cover',
-    focalPoint: '50% 50%',
-    src: '/media/video/vid-featured-02.mp4',
-    srcMobile: null,
-    poster: null,
-    alt: 'Eclipse Solaire',
-  },
-  'VID-FEATURED-03': {
-    id: 'VID-FEATURED-03',
-    kind: 'video',
-    aspectRatio: '16 / 9',
-    recommendedSize: '1920x1080 + 1280x720 MP4 (loop, muted)',
-    description: 'Featured work card 03 — Upstox',
-    fit: 'cover',
-    focalPoint: '50% 50%',
-    src: '/media/video/vid-featured-03.mp4',
-    srcMobile: null,
-    poster: null,
-    alt: 'Upstox',
   },
   'IMG-HOME-STUDIO-01': {
     id: 'IMG-HOME-STUDIO-01',
@@ -151,6 +114,41 @@ export const MEDIA_MANIFEST: Record<string, MediaSlotSpec> = {
     alt: 'The Bored Lab illustration',
   },
 }
+
+/** Film + still slots generated from the work film catalogue. */
+const WORK_SLOTS: Record<string, MediaSlotSpec> = Object.fromEntries(
+  WORK_FILMS.flatMap((film) => {
+    const dir = `/media/work/${film.project}/${film.file}`
+    const ratio = `${film.width} / ${film.height}`
+    const video: MediaSlotSpec = {
+      id: filmSlotId(film.file),
+      kind: 'video',
+      aspectRatio: ratio,
+      recommendedSize: `${film.width}x${film.height} MP4`,
+      description: film.title,
+      fit: 'cover',
+      focalPoint: '50% 50%',
+      src: `${dir}.mp4`,
+      srcMobile: null,
+      poster: `${dir}-poster.jpg`,
+      alt: film.title,
+    }
+    const stills = [1, 2, 3, 4].map<MediaSlotSpec>((n) => ({
+      id: stillSlotId(film.file, n),
+      kind: 'image',
+      aspectRatio: ratio,
+      recommendedSize: '1600px long side JPG',
+      description: `${film.title}: still ${n}`,
+      fit: 'cover',
+      focalPoint: '50% 50%',
+      src: `${dir}-still-0${n}.jpg`,
+      alt: `${film.title}: frame ${n}`,
+    }))
+    return [video, ...stills].map((slot) => [slot.id, slot] as const)
+  }),
+)
+
+export const MEDIA_MANIFEST: Record<string, MediaSlotSpec> = { ...STATIC_SLOTS, ...WORK_SLOTS }
 
 export function getMediaSlot(slotId: string): MediaSlotSpec {
   return (

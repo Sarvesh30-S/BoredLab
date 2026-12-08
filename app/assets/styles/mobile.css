@@ -1,0 +1,90 @@
+/*
+ * Phone / touch refinements.
+ *
+ * Touch targets: many links in this design are typographically tiny (12–24px
+ * tall). Instead of changing the layout, each gets an invisible ::before hit
+ * area that extends it to roughly 44px, the minimum comfortable touch size.
+ * Only applied on touch devices or narrow viewports so desktop hover
+ * behaviour and spacing are untouched.
+ */
+@media (hover: none), (max-width: 1023px) {
+  .header-logo__link,
+  .arrow-link,
+  .home-about__awards a,
+  .footer-col--contact a,
+  .contact-link,
+  .footer-col__link,
+  .newsletter__btn,
+  .footer__bottom a,
+  .footer__bottom button,
+  .module-films__close {
+    position: relative;
+  }
+
+  .header-logo__link::before,
+  .arrow-link::before,
+  .home-about__awards a::before,
+  .footer-col--contact a::before,
+  .contact-link::before,
+  .footer-col__link::before,
+  .newsletter__btn::before,
+  .footer__bottom a::before,
+  .footer__bottom button::before,
+  .module-films__close::before {
+    content: '';
+    position: absolute;
+  }
+
+  /* 126x22 logo -> ~142x44 */
+  .header-logo__link::before {
+    inset: -1.1rem -0.8rem;
+  }
+
+  /* 23px tall row links -> 45px */
+  .arrow-link::before {
+    inset: -1.1rem 0;
+  }
+
+  /* 19px production-scope list links -> 41px (rows are 19px apart, so the
+     later link wins any overlap, which matches reading order) */
+  .home-about__awards a::before {
+    inset: -1.1rem -0.4rem;
+  }
+
+  /* 24–29px email / phone (footer + contact page) -> 44px+ */
+  .footer-col--contact a::before,
+  .contact-link::before {
+    inset: -0.6rem -0.4rem;
+  }
+
+  /* 24px footer column links -> 44px */
+  .footer-col__link::before {
+    inset: -1rem -0.6rem;
+  }
+
+  /* 25x22 newsletter arrow -> 45x44 */
+  .newsletter__btn::before {
+    inset: -1.1rem -1rem;
+  }
+
+  /* 12px bottom bar (Site Credits / Privacy / Up) -> 40px */
+  .footer__bottom a::before,
+  .footer__bottom button::before {
+    inset: -1.4rem -0.6rem;
+  }
+
+  .footer__bottom .back-to-top::before {
+    inset: -1.4rem -1.4rem;
+  }
+
+  .module-films__close::before {
+    inset: -1.2rem -1rem;
+  }
+
+  /* Burger: keep 52x14 box inside viewport gutters; extend touch target via ::before */
+  .nav-toggle::before {
+    content: '';
+    inset: -0.8rem -0.8rem -1.5rem -1.5rem;
+    position: absolute;
+  }
+}

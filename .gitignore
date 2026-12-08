@@ -13,3 +13,7 @@ dist/
 *.log
 .DS_Store
 Thumbs.db
+
+# Work films (1.6 GB of originals): host separately / keep out of git.
+# Posters and stills next to them stay tracked.
+public/media/work/**/*.mp4

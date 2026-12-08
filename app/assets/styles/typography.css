@@ -19,7 +19,9 @@ h5 {
 
 .h1,
 h1 {
-  font-size: 7.2rem;
+  /* 72px on a 375px+ phone, scales down on narrower screens (360px Androids)
+     so one-line display titles like "Let's Talk" never touch the edge */
+  font-size: min(7.2rem, 19.2vw);
   font-weight: 500;
   letter-spacing: -0.04em;
   line-height: 0.8;

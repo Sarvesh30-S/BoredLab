@@ -54,6 +54,9 @@ useHead({
       <p class="p2 case-intro__overview-copy">{{ project.overview }}</p>
     </section>
 
+    <!-- Every film delivered for this project (multi-film campaigns only) -->
+    <ModuleFilms v-if="project.films.length > 1" :films="project.films" />
+
     <!-- Module Factory -->
     <div class="module-factory">
       <!-- 1. Side-by-Side 2-Up Square Figures -->

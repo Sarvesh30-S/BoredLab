@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import Lenis from 'lenis'
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin((nuxtApp) => {
   gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase)
 
   CustomEase.create('expoOut', '0.19, 1, 0.22, 1')
@@ -98,6 +98,30 @@ export default defineNuxtPlugin(() => {
     })
 
     gsap.ticker.lagSmoothing(0)
+  }
+
+  if (typeof window !== 'undefined') {
+    const refreshAfterNavigation = () => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          lenis?.resize()
+          ScrollTrigger.refresh(true)
+        })
+      })
+    }
+
+    nuxtApp.hook('page:finish', () => {
+      if (!window.location.hash) {
+        if (lenis) {
+          lenis.scrollTo(0, { immediate: true })
+        } else {
+          window.scrollTo(0, 0)
+        }
+      }
+      refreshAfterNavigation()
+    })
+
+    nuxtApp.hook('page:transition:finish', refreshAfterNavigation)
   }
 
   return {

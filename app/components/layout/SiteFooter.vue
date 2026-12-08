@@ -53,15 +53,27 @@ const toggleAccordion = (key: string) => {
 const syncPadding = () => {
   if (!containerRef.value || !contentRef.value) return
   const rect = contentRef.value.getBoundingClientRect()
-  containerRef.value.style.paddingBottom = `${Math.ceil(rect.height) + 8}px`
+  const extra = window.innerWidth < 1024 ? 24 : 8
+  containerRef.value.style.paddingBottom = `${Math.ceil(rect.height) + extra}px`
   ;(nuxtApp.$ScrollTrigger as { refresh?: () => void } | undefined)?.refresh?.()
 }
 
 useWindowResize(syncPadding)
 
+watch(
+  openAccordions,
+  async () => {
+    await nextTick()
+    syncPadding()
+  },
+  { deep: true },
+)
+
 onMounted(async () => {
   await nextTick()
   syncPadding()
+  document.fonts?.ready.then(syncPadding)
+  nuxtApp.hook('page:transition:finish', syncPadding)
 })
 
 useScrollTrigger(
@@ -231,6 +243,7 @@ const onSubmitNewsletter = () => {
                 <button
                   type="button"
                   class="footer-col__title"
+                  :aria-expanded="openAccordions.address"
                   @click="toggleAccordion('address')"
                 >
                   <span class="section-title p7 ttu fw440"><i class="fw300">/</i>&nbsp;Find us</span>
@@ -259,6 +272,7 @@ const onSubmitNewsletter = () => {
                 <button
                   type="button"
                   class="footer-col__title"
+                  :aria-expanded="openAccordions.socials"
                   @click="toggleAccordion('socials')"
                 >
                   <span class="section-title p7 ttu fw440"><i class="fw300">/</i>&nbsp;Social</span>
@@ -284,6 +298,7 @@ const onSubmitNewsletter = () => {
                 <button
                   type="button"
                   class="footer-col__title"
+                  :aria-expanded="openAccordions.nav"
                   @click="toggleAccordion('nav')"
                 >
                   <span class="section-title p7 ttu fw440"><i class="fw300">/</i>&nbsp;Nav</span>
@@ -482,7 +497,7 @@ const onSubmitNewsletter = () => {
   background-color: var(--c-paper);
   margin-bottom: 0.8rem;
   padding-bottom: 0.8rem;
-  padding-top: 25rem;
+  padding-top: 8rem;
   position: relative;
 }
 
