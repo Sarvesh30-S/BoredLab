@@ -54,6 +54,12 @@ export default defineNuxtConfig({
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ],
+      script: [
+        {
+          innerHTML:
+            "if('scrollRestoration'in history){history.scrollRestoration='manual';}window.scrollTo(0,0);",
+        },
+      ],
     },
   },
 })

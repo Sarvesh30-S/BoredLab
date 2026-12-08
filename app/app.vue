@@ -1,6 +1,34 @@
 <script setup lang="ts">
 const route = useRoute()
 const isHome = computed(() => route.path === '/')
+
+const { isDone } = usePreloader()
+const { scrollTo, getInstance } = useLenis()
+const { reducedMotion } = useReducedMotion()
+const nuxtApp = useNuxtApp()
+const reloadScrollY = useState<number | null>('reload:scroll-y', () => null)
+
+watch(
+  isDone,
+  async (done) => {
+    if (!done || reloadScrollY.value === null || !import.meta.client) return
+    const targetY = reloadScrollY.value
+    reloadScrollY.value = null
+
+    await nextTick()
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        getInstance()?.resize()
+        ;(nuxtApp.$ScrollTrigger as { refresh?: (safe?: boolean) => void } | undefined)?.refresh?.(true)
+        scrollTo(targetY, {
+          duration: reducedMotion.value ? 0 : 1.0,
+          immediate: reducedMotion.value,
+        })
+      })
+    })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

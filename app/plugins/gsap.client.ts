@@ -68,6 +68,50 @@ export default defineNuxtPlugin((nuxtApp) => {
       window.history.scrollRestoration = 'manual'
     }
     window.scrollTo(0, 0)
+
+    const RELOAD_SCROLL_KEY = 'tbl:reload-scroll'
+    const reloadScrollY = useState<number | null>('reload:scroll-y', () => null)
+
+    try {
+      const navEntry = performance.getEntriesByType('navigation')[0] as
+        | PerformanceNavigationTiming
+        | undefined
+      const rawSaved = sessionStorage.getItem(RELOAD_SCROLL_KEY)
+      sessionStorage.removeItem(RELOAD_SCROLL_KEY)
+
+      if (navEntry?.type === 'reload' && !window.location.hash && rawSaved) {
+        const parsed = JSON.parse(rawSaved) as { path?: string; y?: number }
+        const currentPath = window.location.pathname + window.location.search
+        if (
+          parsed.path === currentPath &&
+          typeof parsed.y === 'number' &&
+          Number.isFinite(parsed.y) &&
+          parsed.y > 10
+        ) {
+          reloadScrollY.value = parsed.y
+        }
+      }
+    } catch {
+      // Ignore storage/performance access errors
+    }
+
+    const saveReloadScroll = () => {
+      try {
+        sessionStorage.setItem(
+          RELOAD_SCROLL_KEY,
+          JSON.stringify({
+            path: window.location.pathname + window.location.search,
+            y: Math.round(window.scrollY),
+          }),
+        )
+      } catch {
+        // Ignore storage quota/access errors
+      }
+    }
+
+    window.addEventListener('beforeunload', saveReloadScroll)
+    window.addEventListener('pagehide', saveReloadScroll)
+
     document.fonts?.ready.then(() => {
       ScrollTrigger.refresh()
     })
