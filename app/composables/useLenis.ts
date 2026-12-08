@@ -17,7 +17,7 @@ export function useLenis() {
 
   const scrollTo = (
     target: string | number | HTMLElement,
-    options?: { immediate?: boolean; duration?: number; offset?: number },
+    options?: { immediate?: boolean; duration?: number; offset?: number; force?: boolean },
   ) => {
     const instance = getInstance()
     if (instance) {

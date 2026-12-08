@@ -50,6 +50,12 @@ main {
   overflow: clip;
 }
 
+html.is-preloading,
+html.is-preloading body {
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
 blockquote {
   quotes: none;
 }

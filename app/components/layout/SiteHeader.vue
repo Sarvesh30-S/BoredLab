@@ -2,9 +2,26 @@
 const route = useRoute()
 const { isDone, isHeroVisible } = usePreloader()
 const { theme } = useHeaderTheme()
+const { scrollTo } = useLenis()
 
 const isHome = computed(() => route.path === '/')
 const isMobileNavOpen = ref(false)
+
+const onHomeClick = (e: MouseEvent) => {
+  isMobileNavOpen.value = false
+  if (route.path === '/') {
+    e.preventDefault()
+    scrollTo(0, { duration: 0.9, force: true })
+  }
+}
+
+const onNavClick = (to: string, e: MouseEvent) => {
+  isMobileNavOpen.value = false
+  if (to === '/' && route.path === '/') {
+    e.preventDefault()
+    scrollTo(0, { duration: 0.9, force: true })
+  }
+}
 
 const navItems = [
   { label: 'Home', to: '/' },
@@ -45,7 +62,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     }"
   >
     <div class="header-logo">
-      <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Lab — Home">
+      <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Lab — Home" @click="onHomeClick($event)">
         <Wordmark compact class="header-logo__svg" />
       </NuxtLink>
     </div>
@@ -75,7 +92,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <NuxtLink
               :to="item.to"
               class="link link--has-dot nav-item__link"
-              @click="isMobileNavOpen = false"
+              @click="onNavClick(item.to, $event)"
             >
               <span class="dot dot--8 dot--red dot--filled" aria-hidden="true" />
               <span class="link__label">{{ item.label }}</span>

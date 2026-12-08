@@ -310,7 +310,11 @@ const onSubmitNewsletter = () => {
                   <div class="footer-col__inner">
                     <ul class="footer-col__list">
                       <li v-for="item in navLinks" :key="item.to" class="footer-col__list-item p5">
-                        <NuxtLink :to="item.to" class="footer-col__link">{{ item.label }}</NuxtLink>
+                        <NuxtLink
+                          :to="item.to"
+                          class="footer-col__link"
+                          @click="(e: MouseEvent) => { if (item.to === '/' && $route.path === '/') { e.preventDefault(); scrollTo(0, { duration: 0.9, force: true }) } }"
+                        >{{ item.label }}</NuxtLink>
                       </li>
                     </ul>
                   </div>

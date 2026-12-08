@@ -95,13 +95,22 @@ export default defineNuxtPlugin((nuxtApp) => {
       // Ignore storage/performance access errors
     }
 
+    let lastKnownScrollY = 0
+    const updateScrollRecord = () => {
+      if (!document.documentElement.classList.contains('is-preloading')) {
+        lastKnownScrollY = Math.round(window.scrollY)
+      }
+    }
+    window.addEventListener('scroll', updateScrollRecord, { passive: true })
+
     const saveReloadScroll = () => {
+      updateScrollRecord()
       try {
         sessionStorage.setItem(
           RELOAD_SCROLL_KEY,
           JSON.stringify({
             path: window.location.pathname + window.location.search,
-            y: Math.round(window.scrollY),
+            y: lastKnownScrollY,
           }),
         )
       } catch {
@@ -111,6 +120,10 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     window.addEventListener('beforeunload', saveReloadScroll)
     window.addEventListener('pagehide', saveReloadScroll)
+
+    nuxtApp.hook('page:start', () => {
+      reloadScrollY.value = null
+    })
 
     document.fonts?.ready.then(() => {
       ScrollTrigger.refresh()

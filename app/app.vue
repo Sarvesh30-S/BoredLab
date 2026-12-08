@@ -11,7 +11,10 @@ const reloadScrollY = useState<number | null>('reload:scroll-y', () => null)
 watch(
   isDone,
   async (done) => {
-    if (!done || reloadScrollY.value === null || !import.meta.client) return
+    if (!done || !import.meta.client) return
+    document.documentElement.classList.remove('is-preloading')
+    window.scrollTo(0, 0)
+
     const targetY = reloadScrollY.value
     reloadScrollY.value = null
 
@@ -20,10 +23,12 @@ watch(
       requestAnimationFrame(() => {
         getInstance()?.resize()
         ;(nuxtApp.$ScrollTrigger as { refresh?: (safe?: boolean) => void } | undefined)?.refresh?.(true)
-        scrollTo(targetY, {
-          duration: reducedMotion.value ? 0 : 1.0,
-          immediate: reducedMotion.value,
-        })
+        if (targetY !== null) {
+          scrollTo(targetY, {
+            duration: reducedMotion.value ? 0 : 1.0,
+            immediate: reducedMotion.value,
+          })
+        }
       })
     })
   },
