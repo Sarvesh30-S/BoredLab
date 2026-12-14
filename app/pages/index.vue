@@ -1,6 +1,6 @@
 <template>
   <main class="route-index">
-    <HomeHero />
+    <EditorialBookIntro />
     <HomeIntro />
     <HomeFeaturedWork />
     <HomeAbout />

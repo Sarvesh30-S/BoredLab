@@ -1,0 +1,2017 @@
+<script setup lang="ts">
+/*
+ * Cinematic book-opening intro.
+ *
+ * 01  A closed red hardcover rises out of the dark.
+ * 02  The cover swings open and the pages riffle past.
+ * 03  On the last spread the name prints itself, letter by letter.
+ * 04  The book turns 90° and the camera dives in until the open spread covers
+ *     the screen: the page becomes the full-screen hero video with BOREDLAB
+ *     centred on it.
+ *
+ * The final spread is real DOM (video, controls, heading). During the intro it
+ * is glued onto the WebGL book with CSS 3D transforms computed from the same
+ * camera, so it rotates and zooms with the book and lands exactly full-screen:
+ * no swap, no jump.
+ */
+import * as THREE from 'three'
+import type gsapType from 'gsap'
+import LiquidWordmark from '~/components/ui/LiquidWordmark.vue'
+
+const sectionRef = ref<HTMLElement | null>(null)
+const stickyRef = ref<HTMLElement | null>(null)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
+const viewRef = ref<HTMLElement | null>(null)
+const camRef = ref<HTMLElement | null>(null)
+const spreadRef = ref<HTMLElement | null>(null)
+const videoRef = ref<HTMLVideoElement | null>(null)
+const timecodeRef = ref<HTMLElement | null>(null)
+const hudRef = ref<HTMLElement | null>(null)
+const vignetteRef = ref<HTMLElement | null>(null)
+const grainRef = ref<HTMLElement | null>(null)
+const titleRef = ref<HTMLElement | null>(null)
+
+const { reducedMotion } = useReducedMotion()
+const { setTheme } = useHeaderTheme()
+const { start: startLenis, stop: stopLenis } = useLenis()
+const nuxtApp = useNuxtApp()
+
+const STAGES = ['', 'COVER', 'PAGES', 'PRINT', 'FILM'] as const
+const stageIndex = ref(1)
+const isIntroPlaying = ref(false)
+// 0 = playing on its own, 1 = waiting for scroll to open the book,
+// 2 = waiting for scroll to turn the pages
+const isSpreadVisible = ref(false)
+const isHeroLiquidReady = ref(false)
+const evaporateProgress = ref(0)
+const isBookActive = ref(true)
+const isVideoPaused = ref(false)
+// The hero video stays dark until the BOREDLAB title has settled on screen.
+const isVideoRevealed = ref(false)
+const currentTimeSec = ref(0)
+const durationSec = ref(0)
+
+const formatTime = (s: number) => {
+  if (!Number.isFinite(s) || s < 0) return '0:00'
+  const mins = Math.floor(s / 60)
+  const secs = Math.floor(s % 60)
+  return `${mins}:${secs.toString().padStart(2, '0')}`
+}
+
+const progressPercent = computed(() => {
+  if (!durationSec.value) return 0
+  return Math.min(100, Math.max(0, (currentTimeSec.value / durationSec.value) * 100))
+})
+
+const toggleVideoPlayback = () => {
+  const el = videoRef.value
+  if (!el) return
+  if (el.paused) {
+    el.play().catch(() => {})
+    isVideoPaused.value = false
+  } else {
+    el.pause()
+    isVideoPaused.value = true
+  }
+}
+
+const onTimeUpdate = () => {
+  const el = videoRef.value
+  if (!el) return
+  currentTimeSec.value = el.currentTime
+  if (Number.isFinite(el.duration) && el.duration > 0) durationSec.value = el.duration
+}
+
+const onLoadedMetadata = () => {
+  const el = videoRef.value
+  if (!el) return
+  if (Number.isFinite(el.duration) && el.duration > 0) durationSec.value = el.duration
+}
+
+const playVideo = (fromStart = false) => {
+  const el = videoRef.value
+  if (!el) return
+  if (fromStart) {
+    try {
+      el.currentTime = 0
+    } catch {
+      // metadata not ready yet
+    }
+  }
+  el.play().catch(() => {})
+  isVideoPaused.value = false
+}
+
+// ─── Print palette & type ───────────────────────────────────────────────────
+
+const PAPER = '#ebe5d9'
+const INK = '#111111'
+const RED = '#fec52d'
+const RED_DEEP = '#d9a012'
+const DARK = '#141414'
+const FONT = '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+const MONO = FONT
+
+type Ctx = CanvasRenderingContext2D
+type Side = 'left' | 'right'
+
+let grainTile: HTMLCanvasElement | null = null
+const getGrain = () => {
+  if (grainTile) return grainTile
+  const c = document.createElement('canvas')
+  c.width = c.height = 160
+  const g = c.getContext('2d')!
+  const img = g.createImageData(160, 160)
+  for (let i = 0; i < 160 * 160; i++) {
+    const v = Math.random() * 255
+    img.data[i * 4] = v
+    img.data[i * 4 + 1] = v
+    img.data[i * 4 + 2] = v
+    img.data[i * 4 + 3] = 16
+  }
+  g.putImageData(img, 0, 0)
+  grainTile = c
+  return c
+}
+
+const fillPaper = (ctx: Ctx, w: number, h: number, color = PAPER) => {
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, w, h)
+  const pattern = ctx.createPattern(getGrain(), 'repeat')
+  if (pattern) {
+    ctx.fillStyle = pattern
+    ctx.fillRect(0, 0, w, h)
+  }
+}
+
+/* Soft shading where the page curves into the spine. */
+const shadeGutter = (ctx: Ctx, w: number, h: number, side: Side) => {
+  const gw = w * 0.14
+  const g =
+    side === 'left'
+      ? ctx.createLinearGradient(w, 0, w - gw, 0)
+      : ctx.createLinearGradient(0, 0, gw, 0)
+  g.addColorStop(0, 'rgba(0,0,0,0.22)')
+  g.addColorStop(0.35, 'rgba(0,0,0,0.07)')
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(side === 'left' ? w - gw : 0, 0, gw, h)
+}
+
+const mono = (
+  ctx: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  align: CanvasTextAlign = 'left',
+) => {
+  ctx.font = `500 ${size}px ${MONO}`
+  ctx.fillStyle = color
+  ctx.textAlign = align
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(text, x, y)
+  ctx.textAlign = 'left'
+}
+
+/* Draws a word squeezed/stretched to fill a box exactly: the condensed poster look. */
+const fitWord = (
+  ctx: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+) => {
+  ctx.font = `900 200px ${FONT}`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  const m = ctx.measureText(text)
+  const tw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight
+  const th = m.actualBoundingBoxAscent
+  if (!tw || !th) return
+  ctx.save()
+  ctx.translate(x, y + h)
+  ctx.scale(w / tw, h / th)
+  ctx.fillStyle = color
+  ctx.fillText(text, m.actualBoundingBoxLeft, 0)
+  ctx.restore()
+}
+
+const arrow = (ctx: Ctx, x: number, y: number, s: number, color: string, lw: number) => {
+  ctx.strokeStyle = color
+  ctx.lineWidth = lw
+  ctx.lineCap = 'square'
+  ctx.beginPath()
+  ctx.moveTo(x, y + s)
+  ctx.lineTo(x + s, y)
+  ctx.moveTo(x + s * 0.3, y)
+  ctx.lineTo(x + s, y)
+  ctx.lineTo(x + s, y + s * 0.7)
+  ctx.stroke()
+}
+
+/* Dark "photo" placeholder (no third-party imagery: drawn shapes only). */
+const plate = (ctx: Ctx, x: number, y: number, w: number, h: number, label: string, u: number) => {
+  const g = ctx.createLinearGradient(x, y, x, y + h)
+  g.addColorStop(0, '#2b2b2b')
+  g.addColorStop(1, '#0f0f0f')
+  ctx.fillStyle = g
+  ctx.fillRect(x, y, w, h)
+  ctx.fillStyle = '#cfc9bd'
+  ctx.beginPath()
+  ctx.moveTo(x + w * 0.05, y + h)
+  ctx.lineTo(x + w * 0.45, y + h * 0.3)
+  ctx.lineTo(x + w * 0.95, y + h)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#5a5a5a'
+  ctx.beginPath()
+  ctx.moveTo(x + w * 0.45, y + h * 0.3)
+  ctx.lineTo(x + w * 0.66, y + h)
+  ctx.lineTo(x + w * 0.95, y + h)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'
+  ctx.fillRect(x, y + h * 0.18, w, h * 0.06)
+  mono(ctx, label, x + 2 * u, y + h - 2 * u, 2.2 * u, 'rgba(236,230,218,0.75)')
+}
+
+// ─── Page designs (fronts are right-hand pages, backs are left-hand pages) ───
+
+type Design = (ctx: Ctx, w: number, h: number, u: number) => void
+
+const designTitle: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h)
+  mono(ctx, 'BOREDLAB®', 7 * u, 9 * u, 2.6 * u, INK)
+  mono(ctx, 'VOL. 01', w - 7 * u, 9 * u, 2.6 * u, INK, 'right')
+  const s = 46 * u
+  const sx = (w - s) / 2
+  const sy = h * 0.3
+  ctx.fillStyle = RED
+  ctx.fillRect(sx, sy, s, s)
+  fitWord(ctx, 'B', sx + s * 0.2, sy + s * 0.16, s * 0.6, s * 0.68, PAPER)
+  mono(ctx, 'AN EXPERIMENTAL', 7 * u, h - 12 * u, 2.4 * u, INK)
+  mono(ctx, 'CREATIVE STUDIO', 7 * u, h - 8.6 * u, 2.4 * u, INK)
+  arrow(ctx, w - 14 * u, h - 15 * u, 6 * u, INK, 0.7 * u)
+}
+
+const designStack = (words: string[], colors: string[], bg = PAPER): Design => (ctx, w, h, u) => {
+  fillPaper(ctx, w, h, bg)
+  const top = h * 0.14
+  const lineH = (h * 0.76) / words.length
+  words.forEach((word, i) => {
+    fitWord(ctx, word, 6 * u, top + i * lineH, w - 12 * u, lineH * 0.84, colors[i % colors.length]!)
+  })
+  mono(ctx, 'IDEAS — EXP — DESIGN — DEV', 6 * u, 8 * u, 2.2 * u, bg === PAPER ? INK : PAPER)
+}
+
+const designBlob: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h)
+  ctx.fillStyle = RED
+  ctx.beginPath()
+  ctx.ellipse(w * 0.46, h * 0.3, w * 0.36, h * 0.17, -0.35, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.arc(w * 0.72, h * 0.22, w * 0.14, 0, Math.PI * 2)
+  ctx.fill()
+  plate(ctx, w * 0.3, h * 0.5, w * 0.6, h * 0.3, 'PLATE 01', u)
+  mono(ctx, '02', w - 7 * u, 8 * u, 2.2 * u, INK, 'right')
+  ctx.fillStyle = 'rgba(17,17,17,0.5)'
+  ctx.fillRect(w * 0.3, h * 0.84, w * 0.42, 0.3 * u)
+  ctx.fillRect(w * 0.3, h * 0.86, w * 0.3, 0.3 * u)
+}
+
+const designNumber = (num: string, label: string, bg: string, fg: string): Design => (ctx, w, h, u) => {
+  fillPaper(ctx, w, h, bg)
+  fitWord(ctx, num, 6 * u, h * 0.2, w - 12 * u, h * 0.56, fg)
+  mono(ctx, label, 6 * u, 8 * u, 2.4 * u, fg)
+  mono(ctx, 'BOREDLAB®', w - 6 * u, h - 6 * u, 2.2 * u, fg, 'right')
+}
+
+const designIndex: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h)
+  mono(ctx, 'INDEX', 7 * u, 9 * u, 2.6 * u, INK)
+  const items = ['FILM', 'BRAND', 'MOTION', 'DESIGN', 'DEV', 'EXPERIMENTS']
+  items.forEach((item, i) => {
+    const y = h * 0.24 + i * h * 0.11
+    ctx.fillStyle = INK
+    ctx.font = `800 ${7.4 * u}px ${FONT}`
+    ctx.fillText(item, 7 * u, y)
+    mono(ctx, `0${i + 1}`, w - 7 * u, y, 2.6 * u, RED, 'right')
+    ctx.fillStyle = 'rgba(17,17,17,0.35)'
+    ctx.fillRect(7 * u, y + 2.4 * u, w - 14 * u, 0.25 * u)
+  })
+}
+
+const designNight: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h, DARK)
+  ctx.strokeStyle = 'rgba(236,230,218,0.16)'
+  ctx.lineWidth = 0.2 * u
+  for (let i = 1; i < 6; i++) {
+    ctx.beginPath()
+    ctx.moveTo((w / 6) * i, 0)
+    ctx.lineTo((w / 6) * i, h)
+    ctx.stroke()
+  }
+  fitWord(ctx, 'LAB', 6 * u, h * 0.36, w - 12 * u, h * 0.3, RED)
+  mono(ctx, 'EXPERIMENT N° 02', 6 * u, 8 * u, 2.4 * u, PAPER)
+  mono(ctx, '+', 6 * u, h - 6 * u, 4 * u, PAPER)
+  mono(ctx, '+', w - 6 * u, h - 6 * u, 4 * u, PAPER, 'right')
+}
+
+const designCircle: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h)
+  ctx.fillStyle = RED
+  ctx.beginPath()
+  ctx.arc(w * 0.5, h * 0.36, w * 0.32, 0, Math.PI * 2)
+  ctx.fill()
+  fitWord(ctx, 'PLAY', 6 * u, h * 0.7, w - 12 * u, h * 0.18, INK)
+  mono(ctx, '03', w - 7 * u, 8 * u, 2.2 * u, INK, 'right')
+}
+
+const designPlateFull: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h)
+  plate(ctx, 6 * u, 6 * u, w - 12 * u, h - 22 * u, 'PLATE 02', u)
+  mono(ctx, 'STILL — VOL. 01', 6 * u, h - 8 * u, 2.4 * u, INK)
+}
+
+const designVertical = (word: string, bg: string, fg: string): Design => (ctx, w, h, u) => {
+  fillPaper(ctx, w, h, bg)
+  ctx.save()
+  ctx.translate(w * 0.5, h * 0.5)
+  ctx.rotate(-Math.PI / 2)
+  fitWord(ctx, word, -h * 0.42, -w * 0.36, h * 0.84, w * 0.72, fg)
+  ctx.restore()
+  mono(ctx, 'BOREDLAB®', 6 * u, 8 * u, 2.2 * u, fg)
+}
+
+const designCode: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h)
+  fitWord(ctx, 'DEV', 6 * u, h * 0.12, w - 12 * u, h * 0.3, INK)
+  for (let i = 0; i < 14; i++) {
+    const lw = (0.25 + ((i * 37) % 60) / 100) * (w - 12 * u)
+    ctx.fillStyle = i % 5 === 0 ? RED : 'rgba(17,17,17,0.55)'
+    ctx.fillRect(6 * u + (i % 3) * 3 * u, h * 0.5 + i * 2.9 * u, lw, 1.1 * u)
+  }
+}
+
+const designDots: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h, RED)
+  ctx.fillStyle = PAPER
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 5; c++) {
+      const rad = (1.2 + ((r + c) % 4) * 1.4) * u
+      ctx.beginPath()
+      ctx.arc(w * (0.18 + c * 0.16), h * (0.14 + r * 0.12), rad, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+}
+
+/* Nine flipping pages. FRONTS[i] faces up on the right, BACKS[i] lands on the
+ * left once page i has turned. The last back is the live "print" page. */
+const FRONTS: Design[] = [
+  designTitle,
+  designBlob,
+  designIndex,
+  designCircle,
+  designStack(['IDEAS', 'IN', 'MOTION'], [INK, INK, RED]),
+  designVertical('DESIGN', DARK, PAPER),
+  designDots,
+  designStack(['EXP'], [RED]),
+  designVertical('LAB', INK, RED),
+]
+const BACKS: Design[] = [
+  designStack(['IDEAS', 'EXP', 'DESIGN', 'DEV'], [INK]),
+  designNumber('01', 'CONTENTS', RED, PAPER),
+  designNight,
+  designPlateFull,
+  designNumber('03', 'CHAPTER', RED, PAPER),
+  designCode,
+  designPlateFull,
+  designNumber('04', 'CHAPTER', PAPER, INK),
+]
+const PAGE_COUNT = FRONTS.length
+// One extra page sits under the others: its front is the printed BOREDLAB
+// page, its back carries the hero video. It turns last.
+const TOTAL_PAGES = PAGE_COUNT + 1
+const REEL_PAGE = PAGE_COUNT
+
+/* ── The final spread ───────────────────────────────────────────────────────
+ * The Bored Monkey logo, printed across both pages and centred on the spine.
+ * Positions are in "spread units": 0 is the spine, a page is PRINT_SPAN wide
+ * and PRINT_H tall. */
+const PRINT_SPAN = 1.96
+const PRINT_H = 2.6
+
+const PRINT_LOGO_SRC = '/media/brand/tbm-logo-ink.png'
+let printLogo: HTMLImageElement | null = null
+const loadPrintLogo = () =>
+  new Promise<void>((resolve) => {
+    const img = new Image()
+    img.decoding = 'async'
+    img.onload = () => {
+      printLogo = img
+      resolve()
+    }
+    img.onerror = () => resolve()
+    img.src = PRINT_LOGO_SRC
+  })
+
+/* Where the logo sits: as wide as the spread comfortably allows. */
+const logoBox = () => {
+  const aspect = printLogo ? printLogo.naturalWidth / printLogo.naturalHeight : 1299 / 228
+  const width = Math.min(3.3, 0.9 * aspect)
+  const height = width / aspect
+  return { x: -width / 2, y: PRINT_H / 2 - height / 2, width, height }
+}
+
+// Paper and the small static labels, painted once per page size.
+const printBases = new Map<string, HTMLCanvasElement>()
+const getPrintBase = (w: number, h: number, side: Side) => {
+  const key = `${side}${w}x${h}`
+  let c = printBases.get(key)
+  if (c) return c
+  c = Object.assign(document.createElement('canvas'), { width: w, height: h })
+  const ctx = c.getContext('2d')!
+  const u = w / 100
+  fillPaper(ctx, w, h)
+  ctx.fillStyle = 'rgba(17,17,17,0.45)'
+  if (side === 'left') {
+    mono(ctx, 'AN EXPERIMENTAL', 10 * u, 15 * u, 2.4 * u, INK)
+    mono(ctx, 'CREATIVE STUDIO', 10 * u, 18.4 * u, 2.4 * u, INK)
+    ctx.fillStyle = 'rgba(17,17,17,0.45)'
+    ctx.fillRect(10 * u, h - 17 * u, w - 13 * u, 0.25 * u)
+  } else {
+    mono(ctx, 'VOL. 01', w - 10 * u, 15 * u, 2.4 * u, INK, 'right')
+    ctx.fillStyle = 'rgba(17,17,17,0.45)'
+    ctx.fillRect(3 * u, h - 17 * u, w - 13 * u, 0.25 * u)
+    arrow(ctx, w - 16 * u, h - 15.5 * u, 5 * u, INK, 0.55 * u)
+  }
+  printBases.set(key, c)
+  return c
+}
+
+const drawPrintPage = (ctx: Ctx, w: number, h: number, side: Side) => {
+  const u = w / 100
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.drawImage(getPrintBase(w, h, side), 0, 0)
+
+  if (printLogo) {
+    const box = logoBox()
+    const kx = w / PRINT_SPAN
+    const ky = h / PRINT_H
+    const originX = side === 'left' ? -PRINT_SPAN : 0
+    ctx.setTransform(kx, 0, 0, ky, -originX * kx, 0)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(printLogo, box.x, box.y, box.width, box.height)
+  }
+
+  // Gutter shading over the logo, so it curves into the spine.
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.textBaseline = 'alphabetic'
+  shadeGutter(ctx, w, h, side)
+  if (side === 'left') mono(ctx, 'PRESS — VOL. 01', 10 * u, h - 12.5 * u, 2.2 * u, INK)
+}
+
+/* Right-hand page revealed when the reel page turns. */
+const designNowPlaying: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h)
+  shadeGutter(ctx, w, h, 'right')
+  mono(ctx, 'VOL. 01', w - 7 * u, 9 * u, 2.4 * u, INK, 'right')
+  mono(ctx, 'FILM 01', 6 * u, 9 * u, 2.4 * u, INK)
+  ctx.fillStyle = RED
+  ctx.beginPath()
+  ctx.moveTo(w * 0.38, h * 0.36)
+  ctx.lineTo(w * 0.66, h * 0.5)
+  ctx.lineTo(w * 0.38, h * 0.64)
+  ctx.closePath()
+  ctx.fill()
+  mono(ctx, 'NOW PLAYING', w * 0.5, h * 0.74, 2.8 * u, INK, 'center')
+  ctx.fillStyle = 'rgba(17,17,17,0.45)'
+  ctx.fillRect(6 * u, h - 11 * u, w - 12 * u, 0.25 * u)
+  mono(ctx, 'BOREDLAB®', 6 * u, h - 6.5 * u, 2.2 * u, INK)
+  arrow(ctx, w - 13 * u, h - 9.5 * u, 5 * u, INK, 0.55 * u)
+}
+
+const designCover: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h, '#b82117')
+  const spine = ctx.createLinearGradient(0, 0, 6 * u, 0)
+  spine.addColorStop(0, 'rgba(0,0,0,0.38)')
+  spine.addColorStop(0.55, 'rgba(255,255,255,0.08)')
+  spine.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = spine
+  ctx.fillRect(0, 0, 6 * u, h)
+
+  ctx.fillStyle = '#ece6da'
+  ctx.font = `700 ${3.2 * u}px ${FONT}`
+  ctx.fillText('BOREDLAB®', 8.5 * u, 9.6 * u)
+  mono(ctx, 'VOL. 01', w - 7 * u, 9.6 * u, 3 * u, '#ece6da', 'right')
+
+  // Big cream "B" emblem
+  ctx.fillStyle = '#e8e2d6'
+  const bx = 17 * u
+  const by = h * 0.2
+  const bw = 66 * u
+  const bh = h * 0.54
+  ctx.beginPath()
+  ctx.moveTo(bx, by)
+  ctx.lineTo(bx + bw * 0.65, by)
+  ctx.bezierCurveTo(bx + bw * 1.02, by, bx + bw * 1.02, by + bh * 0.46, bx + bw * 0.68, by + bh * 0.49)
+  ctx.lineTo(bx + bw * 0.16, by + bh * 0.5)
+  ctx.lineTo(bx + bw * 0.72, by + bh * 0.51)
+  ctx.bezierCurveTo(bx + bw * 1.05, by + bh * 0.54, bx + bw * 1.05, by + bh, bx + bw * 0.65, by + bh)
+  ctx.lineTo(bx, by + bh)
+  ctx.closePath()
+  ctx.fill()
+
+  ;['AN', 'EXPERIMENTAL', 'CREATIVE', 'STUDIO'].forEach((line, i) => {
+    mono(ctx, line, 8.5 * u, h - 15 * u + i * 3.3 * u, 2.4 * u, '#ece6da')
+  })
+  arrow(ctx, w - 14 * u, h - 13 * u, 6.5 * u, '#ece6da', 0.6 * u)
+}
+
+const designEndpaper: Design = (ctx, w, h, u) => {
+  fillPaper(ctx, w, h, RED_DEEP)
+  ctx.fillStyle = 'rgba(236,230,218,0.08)'
+  ctx.font = `900 ${9 * u}px ${FONT}`
+  for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 6; c++) {
+      ctx.fillText('B', c * 18 * u + (r % 2) * 9 * u, r * 12 * u + 8 * u)
+    }
+  }
+  mono(ctx, 'BOREDLAB® — VOL. 01', w * 0.5, h - 7 * u, 2.4 * u, 'rgba(236,230,218,0.7)', 'center')
+}
+
+// ─── Three.js scene ─────────────────────────────────────────────────────────
+
+const PAGE_W = 1.95
+const PAGE_H = 2.6
+const COVER_W = 2.03
+const COVER_H = 2.7
+const COVER_T = 0.04
+const BLOCK_R = 0.085 // right paper block thickness
+const BLOCK_L = 0.05 // left paper block thickness
+const PAGE_DZ = 0.0016
+const FOV = 30
+
+let renderer: THREE.WebGLRenderer | null = null
+let scene: THREE.Scene | null = null
+let rafId = 0
+let introTl: gsap.core.Timeline | null = null
+let finished = false
+let scrollLocked = false
+let removeListeners: (() => void) | null = null
+
+const lockScroll = () => {
+  scrollLocked = true
+  document.documentElement.style.overflow = 'hidden'
+  stopLenis()
+  window.scrollTo(0, 0)
+}
+
+const unlockScroll = () => {
+  if (!scrollLocked) return
+  scrollLocked = false
+  document.documentElement.style.overflow = ''
+  startLenis()
+}
+
+const disposeScene = () => {
+  if (rafId) window.cancelAnimationFrame(rafId)
+  rafId = 0
+  scene?.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    if (mesh.geometry) mesh.geometry.dispose()
+    const mats = mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : []
+    for (const m of mats) {
+      const map = (m as THREE.MeshStandardMaterial).map
+      map?.dispose()
+      m.dispose()
+    }
+  })
+  scene = null
+  renderer?.dispose()
+  renderer = null
+}
+
+/* Final state: plain DOM, no 3D transforms. */
+const showSpreadStatic = () => {
+  isSpreadVisible.value = true
+  isIntroPlaying.value = false
+  stageIndex.value = 4
+  if (viewRef.value) viewRef.value.style.perspective = ''
+  if (camRef.value) camRef.value.style.transform = ''
+  if (spreadRef.value) {
+    spreadRef.value.style.transform = ''
+    spreadRef.value.style.opacity = ''
+  }
+}
+
+/* Once the title has settled, the hero video fades up behind it and plays. */
+let revealTimer = 0
+const revealHeroVideo = (delay = 0) => {
+  window.clearTimeout(revealTimer)
+  revealTimer = window.setTimeout(() => {
+    // When the video was already started (hidden) during the turn, don't
+    // seek: a seek stalls a frame or two right as the title settles.
+    playVideo(!videoWarm)
+    isVideoRevealed.value = true
+  }, delay)
+}
+
+/* Start decoding the hero video while it is still hidden behind the book,
+ * so its first frames are ready and starting it costs nothing at the reveal. */
+let videoWarm = false
+const warmHeroVideo = () => {
+  const el = videoRef.value
+  if (!el || videoWarm) return
+  videoWarm = true
+  el.play().catch(() => {
+    videoWarm = false
+  })
+}
+
+let skipping = false
+let cleanUpTimer = 0
+const finishIntro = () => {
+  if (finished) return
+  finished = true
+  showSpreadStatic()
+  revealHeroVideo(skipping ? 0 : 450)
+  if (rafId) window.cancelAnimationFrame(rafId)
+  rafId = 0
+  removeListeners?.()
+  removeListeners = null
+  // The heavy clean-up (freeing the GPU, starting smooth scroll, measuring
+  // every scroll animation on the page) waits until the title has settled
+  // and the video has faded up, so none of it lands on a visible frame.
+  const cleanUp = () => {
+    disposeScene()
+    unlockScroll()
+    ;(nuxtApp.$ScrollTrigger as { refresh?: () => void } | undefined)?.refresh?.()
+  }
+  if (skipping) {
+    cleanUp()
+    return
+  }
+  cleanUpTimer = window.setTimeout(() => {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number })
+      .requestIdleCallback
+    if (idle) idle(cleanUp, { timeout: 600 })
+    else cleanUp()
+  }, 1900)
+}
+
+const skipIntro = () => {
+  skipping = true
+  introTl?.kill()
+  introTl = null
+  finishIntro()
+}
+
+/* CSS matrices matching three's CSS3DRenderer conventions. */
+const eps = (v: number) => (Math.abs(v) < 1e-10 ? 0 : v)
+const cameraCss = (m: THREE.Matrix4) => {
+  const e = m.elements
+  return `matrix3d(${eps(e[0]!)},${eps(-e[1]!)},${eps(e[2]!)},${eps(e[3]!)},${eps(e[4]!)},${eps(-e[5]!)},${eps(e[6]!)},${eps(e[7]!)},${eps(e[8]!)},${eps(-e[9]!)},${eps(e[10]!)},${eps(e[11]!)},${eps(e[12]!)},${eps(-e[13]!)},${eps(e[14]!)},${eps(e[15]!)})`
+}
+const objectCss = (m: THREE.Matrix4) => {
+  const e = m.elements
+  return `matrix3d(${eps(e[0]!)},${eps(e[1]!)},${eps(e[2]!)},${eps(e[3]!)},${eps(-e[4]!)},${eps(-e[5]!)},${eps(-e[6]!)},${eps(-e[7]!)},${eps(e[8]!)},${eps(e[9]!)},${eps(e[10]!)},${eps(e[11]!)},${eps(e[12]!)},${eps(e[13]!)},${eps(e[14]!)},${eps(e[15]!)})`
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+onMounted(async () => {
+  if (!import.meta.client) return
+  setTheme('light')
+
+  const gsap = nuxtApp.$gsap as typeof gsapType | undefined
+  const canvas = canvasRef.value
+  const sticky = stickyRef.value
+
+  if (reducedMotion.value || !canvas || !gsap || !sticky) {
+    finished = true
+    showSpreadStatic()
+    revealHeroVideo()
+    return
+  }
+
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  } catch {
+    finished = true
+    showSpreadStatic()
+    revealHeroVideo()
+    return
+  }
+
+  isIntroPlaying.value = true
+  lockScroll()
+  // Lenis may be (re)started by the preloader after this component mounts.
+  requestAnimationFrame(() => {
+    if (!finished) lockScroll()
+  })
+
+  // Canvas text needs the real font before we print with it.
+  try {
+    await Promise.race([
+      Promise.all([
+        document.fonts.load(`900 200px "Inter Variable"`),
+        document.fonts.load(`700 40px "Inter Variable"`),
+        loadPrintLogo(),
+      ]),
+      new Promise((resolve) => setTimeout(resolve, 1200)),
+    ])
+  } catch {
+    // fall back to system font
+  }
+  if (finished || !renderer) return
+
+  const isSmall = window.matchMedia('(max-width: 767px)').matches
+  let W = sticky.clientWidth
+  let H = sticky.clientHeight
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25))
+  renderer.setSize(W, H, false)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = 0
+
+  scene = new THREE.Scene()
+  scene.background = new THREE.Color('#0b0b0b')
+
+  const camera = new THREE.PerspectiveCamera(FOV, W / H, 0.05, 100)
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+
+  // Lighting: warm key from top-left, cool fill, ambient lift for the paper.
+  scene.add(new THREE.AmbientLight(0xffffff, 1.05))
+  const key = new THREE.DirectionalLight(0xfff1e0, 1.6)
+  key.position.set(-2.8, 3.6, 6)
+  key.castShadow = true
+  // A tight frustum around the book and a soft filter, so the cover's shadow
+  // falls on the pages with a smooth edge instead of a stair-stepped one.
+  const shadowRes = window.matchMedia('(max-width: 767px)').matches ? 1024 : 2048
+  key.shadow.mapSize.set(shadowRes, shadowRes)
+  key.shadow.camera.left = -3.2
+  key.shadow.camera.right = 3.2
+  key.shadow.camera.top = 3.2
+  key.shadow.camera.bottom = -3.2
+  key.shadow.radius = 4
+  key.shadow.blurSamples = 12
+  key.shadow.bias = -0.0004
+  key.shadow.normalBias = 0.02
+  scene.add(key)
+  const fill = new THREE.DirectionalLight(0xdbe4f5, 0.35)
+  fill.position.set(4, -2, 4)
+  scene.add(fill)
+
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.55 }))
+  table.position.z = -COVER_T - 0.002
+  table.receiveShadow = true
+  scene.add(table)
+
+  // Textures
+  const flipRes = isSmall ? [384, 512] : [576, 768]
+  const makeTex = (draw: Design, w: number, h: number, mirror = false) => {
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    draw(c.getContext('2d')!, w, h, w / 100)
+    const tex = new THREE.CanvasTexture(c)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 4
+    if (mirror) {
+      tex.repeat.x = -1
+      tex.offset.x = 1
+    }
+    return tex
+  }
+
+  // The final spread: the logo already printed across both pages.
+  const printRes = isSmall ? [720, 960] : [1024, 1365]
+  const paintPrint = (side: Side) => {
+    const c = Object.assign(document.createElement('canvas'), { width: printRes[0], height: printRes[1] })
+    drawPrintPage(c.getContext('2d')!, c.width, c.height, side)
+    const tex = new THREE.CanvasTexture(c)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 4
+    if (side === 'left') {
+      tex.repeat.x = -1
+      tex.offset.x = 1
+    }
+    return tex
+  }
+  const printTex = { left: paintPrint('left'), right: paintPrint('right') }
+
+  // Materials
+  const RED_BOARD = new THREE.Color('#e0a816')
+  const NIGHT = new THREE.Color('#0b0b0b')
+  const redBoard = new THREE.MeshStandardMaterial({ color: RED_BOARD.clone(), roughness: 0.62, metalness: 0.03 })
+  const edgeCanvas = document.createElement('canvas')
+  edgeCanvas.width = 8
+  edgeCanvas.height = 128
+  {
+    const g = edgeCanvas.getContext('2d')!
+    for (let i = 0; i < 128; i++) {
+      g.fillStyle = i % 2 ? '#d8d1c3' : '#e9e3d6'
+      g.fillRect(0, i, 8, 1)
+    }
+  }
+  const edgeTex = new THREE.CanvasTexture(edgeCanvas)
+  edgeTex.colorSpace = THREE.SRGBColorSpace
+  const paperEdge = new THREE.MeshStandardMaterial({ map: edgeTex, roughness: 0.95 })
+  const paperTop = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.92 })
+  const blockMats = [paperEdge, paperEdge, paperEdge, paperEdge, paperTop, paperTop]
+
+  // Book: spine runs along local Y at x = 0, pages face +Z.
+  const book = new THREE.Group()
+  scene.add(book)
+
+  const backBoard = new THREE.Mesh(new THREE.BoxGeometry(COVER_W, COVER_H, COVER_T), redBoard)
+  backBoard.position.set(COVER_W / 2, 0, -COVER_T / 2)
+  backBoard.castShadow = true
+  backBoard.receiveShadow = true
+  book.add(backBoard)
+
+  const rightBlock = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, BLOCK_R), blockMats)
+  rightBlock.position.set(PAGE_W / 2 + 0.01, 0, BLOCK_R / 2)
+  rightBlock.castShadow = true
+  rightBlock.receiveShadow = true
+  book.add(rightBlock)
+
+  const rightBase = new THREE.Mesh(
+    new THREE.PlaneGeometry(PAGE_W, PAGE_H),
+    new THREE.MeshStandardMaterial({
+      map: makeTex(designNowPlaying, flipRes[0]!, flipRes[1]!),
+      roughness: 0.9,
+    }),
+  )
+  rightBase.position.set(PAGE_W / 2 + 0.01, 0, BLOCK_R + 0.0008)
+  rightBase.receiveShadow = true
+  book.add(rightBase)
+
+  const leftBlock = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, BLOCK_L), blockMats)
+  leftBlock.position.set(-PAGE_W / 2 - 0.01, 0, BLOCK_L / 2)
+  leftBlock.receiveShadow = true
+  leftBlock.visible = false
+  book.add(leftBlock)
+
+  const rightTop = BLOCK_R + 0.002 + TOTAL_PAGES * PAGE_DZ
+  const closedTop = rightTop + 0.002
+
+  // Front cover hinges at the spine; flipping it π puts it under the left block.
+  const coverPivot = new THREE.Group()
+  coverPivot.position.set(0, 0, closedTop / 2)
+  book.add(coverPivot)
+  const endpaperMat = new THREE.MeshStandardMaterial({ map: makeTex(designEndpaper, 512, 680, true), roughness: 0.8 })
+  const coverMesh = new THREE.Mesh(new THREE.BoxGeometry(COVER_W, COVER_H, COVER_T), [
+    redBoard,
+    redBoard,
+    redBoard,
+    redBoard,
+    new THREE.MeshStandardMaterial({ map: makeTex(designCover, 1024, 1360), roughness: 0.55, metalness: 0.04 }),
+    endpaperMat,
+  ])
+  coverMesh.position.set(COVER_W / 2, 0, closedTop / 2 + COVER_T / 2)
+  coverMesh.castShadow = true
+  coverPivot.add(coverMesh)
+
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.03, COVER_H, closedTop + COVER_T * 2), redBoard)
+  spine.position.set(-0.015, 0, closedTop / 2)
+  book.add(spine)
+
+  // Back of the last page. Sized from the screen at draw time so the text is
+  // at least as sharp as the real heading when the camera lands on it.
+  const reelCanvas = document.createElement('canvas')
+  const reelTex = new THREE.CanvasTexture(reelCanvas)
+  reelTex.colorSpace = THREE.SRGBColorSpace
+  reelTex.generateMipmaps = true
+  reelTex.minFilter = THREE.LinearMipmapLinearFilter
+  reelTex.magFilter = THREE.LinearFilter
+  reelTex.anisotropy = Math.min(8, renderer!.capabilities.getMaxAnisotropy())
+  reelTex.repeat.x = -1
+  reelTex.offset.x = 1
+  /* The back of the last page: BOREDLAB in cream on black, drawn a
+   * quarter-turn round so it stands upright once the book has turned.
+   * Nothing is guessed: a hidden copy of the real heading is laid out at full
+   * screen size and measured, and the page text is drawn from those numbers.
+   * When the camera lands, page and heading line up to the pixel. */
+  const PAGE_SPAN = PAGE_W + 0.01 // the page mesh runs 0 → PAGE_W + 0.01
+  let reelKey = ''
+  const measureTitle = () => {
+    const src = titleRef.value
+    if (!src) return null
+    const box = document.createElement('div')
+    Object.assign(box.style, {
+      position: 'fixed',
+      left: '0',
+      top: '0',
+      width: `${W}px`,
+      height: `${H}px`,
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      zIndex: '-1',
+    })
+    const h1 = src.cloneNode(true) as HTMLElement
+    h1.removeAttribute('style')
+    h1.style.transform = 'translate(-50%, -50%)' // scaleY applied by hand below
+    box.appendChild(h1)
+    document.body.appendChild(box)
+    const cs = getComputedStyle(h1)
+    const hr = h1.getBoundingClientRect()
+    const textNode = Array.from(h1.childNodes).find((n) => n.nodeType === 3 && n.textContent!.trim())
+    const sup = h1.querySelector('sup')
+    const range = document.createRange()
+    let text: DOMRect | null = null
+    let supRect: DOMRect | null = null
+    if (textNode) {
+      range.selectNodeContents(textNode)
+      text = range.getClientRects()[0] ?? range.getBoundingClientRect()
+    }
+    let supSize = 0
+    let supWeight = '700'
+    if (sup && sup.firstChild) {
+      range.selectNodeContents(sup.firstChild)
+      supRect = range.getBoundingClientRect()
+      const ss = getComputedStyle(sup)
+      supSize = parseFloat(ss.fontSize)
+      supWeight = ss.fontWeight
+    }
+    const out = {
+      size: parseFloat(cs.fontSize),
+      weight: cs.fontWeight,
+      family: cs.fontFamily,
+      spacing: parseFloat(cs.letterSpacing) || 0,
+      color: cs.color,
+      originY: hr.top + hr.height / 2,
+      text,
+      supRect,
+      supSize,
+      supWeight,
+    }
+    box.remove()
+    return out
+  }
+
+  const drawReelPage = (V: number) => {
+    const key = `${W}x${H}`
+    if (key === reelKey) return
+    reelKey = key
+    const m = measureTitle()
+    // Canvas: at least one texel per device pixel at the landing.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const pxPerWorld = (H / V) * dpr
+    const cw = Math.min(renderer!.capabilities.maxTextureSize, 4096, Math.ceil(PAGE_SPAN * pxPerWorld))
+    const ch = Math.round((cw * PAGE_H) / PAGE_SPAN)
+    if (reelCanvas.width !== cw || reelCanvas.height !== ch) {
+      reelCanvas.width = cw
+      reelCanvas.height = ch
+      reelTex.dispose()
+    }
+    const ctx = reelCanvas.getContext('2d')!
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.fillStyle = '#0b0b0b'
+    ctx.fillRect(0, 0, cw, ch)
+    if (m && m.text) {
+      // Work in screen pixels: centre of the page = centre of the screen.
+      const k = ((V / H) * cw) / PAGE_SPAN
+      ctx.translate(cw / 2, ch / 2)
+      ctx.rotate(-Math.PI / 2)
+      ctx.scale(k, k)
+      ctx.translate(-W / 2, -H / 2)
+      // scaleY(1.06) about the heading's centre, as in the CSS.
+      ctx.translate(0, m.originY)
+      ctx.scale(1, 1.06)
+      ctx.translate(0, -m.originY)
+      const c2 = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
+      ctx.fillStyle = m.color
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'alphabetic'
+      ctx.font = `${m.weight} ${m.size}px ${m.family}`
+      c2.letterSpacing = `${m.spacing}px`
+      const fm = ctx.measureText('BOREDLAB')
+      const asc = fm.actualBoundingBoxAscent || m.size * 0.72
+      const desc = fm.actualBoundingBoxDescent || 0
+      const baselineY = m.originY + (asc - desc) / 2
+      ctx.save()
+      ctx.shadowColor = 'rgba(0,0,0,0.25)'
+      ctx.shadowBlur = 0.18 * m.size * k
+      ctx.shadowOffsetY = 0.04 * m.size * k * 1.06
+      ctx.fillText('BOREDLAB', W / 2, baselineY)
+      ctx.restore()
+      if (m.supRect && m.supSize) {
+        ctx.font = `${m.supWeight} ${m.supSize}px ${m.family}`
+        c2.letterSpacing = '0px'
+        const sm = ctx.measureText('®')
+        ctx.fillText('®', m.supRect.left, m.supRect.top + sm.fontBoundingBoxAscent)
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    reelTex.needsUpdate = true
+  }
+
+  // Flipping pages
+  const SEG_X = 24
+  const SEG_Y = 4
+  interface Page {
+    hinge: THREE.Group
+    geo: THREE.PlaneGeometry
+    base: Float32Array
+    zRight: number
+    zLeft: number
+    last: number
+  }
+  const pages: Page[] = []
+  let reelMat: THREE.MeshLambertMaterial | null = null
+  for (let i = 0; i < TOTAL_PAGES; i++) {
+    const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, SEG_X, SEG_Y)
+    geo.translate(PAGE_W / 2 + 0.01, 0, 0)
+    const base = Float32Array.from(geo.attributes.position!.array as Float32Array)
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: i === REEL_PAGE ? printTex.right : makeTex(FRONTS[i]!, flipRes[0]!, flipRes[1]!),
+      roughness: 0.9,
+    })
+    const front = new THREE.Mesh(geo, frontMat)
+    const backMap =
+      i === REEL_PAGE
+        ? reelTex
+        : i < BACKS.length
+          ? makeTex(BACKS[i]!, flipRes[0]!, flipRes[1]!, true)
+          : printTex.left
+    let backMat: THREE.Material
+    if (i === REEL_PAGE) {
+      // Matte (no sheen), lit like paper while it turns; as the camera lands
+      // it fades to unlit, so its pixels equal the real heading's.
+      const m = new THREE.MeshLambertMaterial({
+        map: backMap,
+        emissive: 0xffffff,
+        emissiveMap: reelTex,
+        emissiveIntensity: 0,
+        side: THREE.BackSide,
+        toneMapped: false,
+      })
+      reelMat = m
+      backMat = m
+    } else {
+      backMat = new THREE.MeshStandardMaterial({ map: backMap, roughness: 0.9, side: THREE.BackSide })
+    }
+    const back = new THREE.Mesh(geo, backMat)
+    front.castShadow = true
+    front.receiveShadow = true
+    back.receiveShadow = true
+    const hinge = new THREE.Group()
+    hinge.add(front, back)
+    book.add(hinge)
+    pages.push({
+      hinge,
+      geo,
+      base,
+      zRight: BLOCK_R + 0.002 + (TOTAL_PAGES - 1 - i) * PAGE_DZ,
+      zLeft: BLOCK_L + 0.002 + i * PAGE_DZ,
+      last: -1,
+    })
+  }
+
+  /* Bends a page into a curl. f = 0 flat on the right, f = 1 flat on the left.
+   * The free edge lags the spine (more at the top corner), like a thumbed page. */
+  const shapePage = (p: Page, f: number) => {
+    if (Math.abs(f - p.last) < 0.0004) return
+    p.last = f
+    p.hinge.position.z = lerp(p.zRight, p.zLeft, f)
+    const pos = p.geo.attributes.position as THREE.BufferAttribute
+    const arr = pos.array as Float32Array
+    // The curl (how far the edge trails the spine). Kept below the point
+    // where a page that started later could bend past one ahead of it, so
+    // pages in the air never cut through each other.
+    const lagBase = 0.95 * Math.sin(Math.PI * f)
+    const ds = (PAGE_W + 0.01) / SEG_X
+    for (let r = 0; r <= SEG_Y; r++) {
+      const rowStart = r * (SEG_X + 1)
+      const yNorm = 1 - r / SEG_Y
+      const lag = lagBase * (0.8 + 0.4 * yNorm)
+      let x = 0
+      let z = 0
+      for (let c = 0; c <= SEG_X; c++) {
+        const idx = (rowStart + c) * 3
+        if (c > 0) {
+          const uMid = (c - 0.5) / SEG_X
+          const a = Math.min(Math.PI, Math.max(0, Math.PI * f - lag * uMid + 0.18 * lag * uMid * uMid))
+          x += Math.cos(a) * ds
+          z += Math.sin(a) * ds
+        }
+        arr[idx] = x
+        arr[idx + 1] = p.base[idx + 1]!
+        arr[idx + 2] = z
+      }
+    }
+    pos.needsUpdate = true
+    p.geo.computeVertexNormals()
+  }
+
+  // DOM spread anchor, glued to the book. It sits at a right angle to the
+  // pages so it reads upright once the book has turned 90°.
+  const anchor = new THREE.Object3D()
+  book.add(anchor)
+  // The heading lands on the real surface of the last page, so the camera's
+  // final distance (and therefore the text size) is measured to that plane.
+  const ANCHOR_Z = pages[REEL_PAGE]!.zLeft
+
+  // ── Choreography state (tweened by GSAP, applied every frame) ──
+  const S = {
+    appear: 0,
+    open: 0,
+    push: 0,
+    turn: 0,
+    dom: 0,
+    flips: new Array<number>(TOTAL_PAGES).fill(0),
+  }
+
+  // The intro plays straight through on load.
+  const clockStart = performance.now()
+
+  const fitDistance = (w: number, h: number, aspect: number) =>
+    Math.max(h / 2, w / 2 / aspect) / tanHalf
+  // The opposite: the box covers the whole screen (no background shows).
+  const coverDistance = (w: number, h: number, aspect: number) =>
+    Math.min(h / 2, w / 2 / aspect) / tanHalf
+  const SPREAD_W = 2 * (PAGE_W + 0.01)
+
+  const PAGE_CENTER_Y = (PAGE_W + 0.01) / 2
+  const finalFrame = (aspect: number) => {
+    // After the turn, the video page spans 2.6 wide × 1.96 tall above the
+    // spine. The final view (height V) sits centred inside it.
+    const V = Math.min((PAGE_H * 0.98) / aspect, PAGE_W * 0.98)
+    return { V, x: 0, y: PAGE_CENTER_Y, z: ANCHOR_Z + V / 2 / tanHalf }
+  }
+
+  const apply = () => {
+    if (!renderer || !scene) return
+    const aspect = W / H
+    const a = S.appear
+    const o = S.open
+    const tr = S.turn
+
+    // Book pose
+    book.position.y = lerp(-0.55, 0, a)
+    book.rotation.x = lerp(lerp(lerp(-0.62, -0.24, a), -0.035, o), 0, tr)
+    book.rotation.y = lerp(lerp(0.55, 0.14, a), 0, o)
+    book.rotation.z = lerp(lerp(-0.12, 0.03, a), 0, o) - (Math.PI / 2) * tr
+
+
+    coverPivot.rotation.y = -Math.PI * o
+    leftBlock.visible = S.flips[0]! > 0.5
+    spine.scale.z = Math.max(0.02, 1 - o)
+    for (let i = 0; i < TOTAL_PAGES; i++) shapePage(pages[i]!, S.flips[i]!)
+
+    // Camera: closed → open → print push-in → final dive.
+    const closedD = fitDistance(COVER_W * 1.75, COVER_H * 1.38, aspect) * lerp(1.35, 1, a)
+    // Open, the book nearly fills the screen: its corners stay in view with a
+    // thin (~1.5%) band of background around the closest edges. Tall phone
+    // screens can't show the corners without lots of black, so there the
+    // pages fill the screen, and ease back just enough to read the word.
+    // The whole book stays in view, all four edges, with a thin band of
+    // background (~2%) around whichever edges are closest to the screen.
+    // On very wide screens that leaves some background at the sides.
+    const bookFrame = Math.max(
+      (COVER_W * 2 * 1.04) / 2 / aspect / tanHalf,
+      (COVER_H * 1.06) / 2 / tanHalf,
+    )
+    const openD = aspect >= 1 ? bookFrame : coverDistance(SPREAD_W * 0.95, PAGE_H * 0.95, aspect)
+    const printD = aspect >= 1 ? bookFrame : fitDistance(SPREAD_W * 0.94, PAGE_H, aspect)
+    let cx = lerp(COVER_W / 2, 0, o)
+    let cy = 0
+    let cz = lerp(lerp(closedD, openD, o), printD, S.push) + closedTop
+    const fin = finalFrame(aspect)
+    cx = lerp(cx, fin.x, tr)
+    cy = lerp(cy, fin.y, tr)
+    // The camera pulls back a touch mid-turn, like a crane swinging round.
+    cz = lerp(cz, fin.z, tr) + Math.sin(Math.PI * tr) * 0.45
+    // Slow handheld drift; it dies away as the camera locks onto the video.
+    const t = (performance.now() - clockStart) / 1000
+    const drift = Math.max(0, 1 - tr * 1.25) * a
+    camera.position.set(
+      cx + Math.sin(t * 0.55) * 0.018 * drift,
+      cy + Math.sin(t * 0.43 + 1.3) * 0.014 * drift,
+      cz,
+    )
+    camera.rotation.set(
+      Math.sin(t * 0.37 + 0.6) * 0.0035 * drift,
+      Math.sin(t * 0.31 + 2.1) * 0.0045 * drift,
+      Math.sin(t * 0.27) * 0.002 * drift,
+    )
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+
+    renderer.toneMappingExposure = 0.04 + 0.98 * a
+    key.intensity = lerp(0.6, 1.6, a)
+
+    anchor.position.set(-PAGE_CENTER_Y, 0, ANCHOR_Z)
+    anchor.rotation.set(0, 0, Math.PI / 2)
+    anchor.scale.setScalar(fin.V / H)
+    book.updateMatrixWorld(true)
+
+    if (S.flips[REEL_PAGE]! > 0.001) drawReelPage(fin.V)
+    if (reelMat) {
+      const land = Math.min(1, Math.max(0, (tr - 0.55) / 0.4))
+      const e = land * land * (3 - 2 * land)
+      reelMat.color.setScalar(1 - e)
+      reelMat.emissiveIntensity = e
+    }
+    // As the book turns, its red boards and endpaper sink into the dark, so only the black
+    // title page is left and no red slivers flicker at the screen edges.
+    {
+      const k = Math.min(1, Math.max(0, (tr - 0.05) / 0.5))
+      const sink = k * k * (3 - 2 * k)
+      redBoard.color.lerpColors(RED_BOARD, NIGHT, sink)
+      endpaperMat.color.setScalar(1 - 0.94 * sink)
+    }
+    renderer.render(scene, camera)
+
+    // Glue the DOM spread onto the book with the same camera (only once
+    // the turn has begun: before that it is invisible).
+    if (tr > 0 && viewRef.value && camRef.value && spreadRef.value) {
+      const fovPx = camera.projectionMatrix.elements[5]! * (H / 2)
+      viewRef.value.style.perspective = `${fovPx}px`
+      camRef.value.style.transform = `translateZ(${fovPx}px)${cameraCss(camera.matrixWorldInverse)}translate(${W / 2}px,${H / 2}px)`
+      spreadRef.value.style.transform = `translate(-50%,-50%)${objectCss(anchor.matrixWorld)}`
+      spreadRef.value.style.opacity = String(S.dom)
+    }
+    // Vignette and grain clear away as the camera lands, so nothing changes
+    // at the moment the page hands over to the real heading.
+    const clear = String(Math.max(0, 1 - tr * 1.15))
+    if (vignetteRef.value) vignetteRef.value.style.opacity = clear
+    if (grainRef.value) grainRef.value.style.opacity = String(0.12 * Math.max(0, 1 - tr * 1.15))
+    if (hudRef.value) hudRef.value.style.opacity = String(Math.max(0, Math.min(a * 1.4, 1 - tr * 1.6)))
+    if (timecodeRef.value) {
+      const frames = Math.floor(((performance.now() - clockStart) / 1000) * 24)
+      const ss = Math.floor(frames / 24)
+      timecodeRef.value.textContent = `TC 00:00:${String(ss).padStart(2, '0')}:${String(frames % 24).padStart(2, '0')}`
+    }
+  }
+
+  const loop = () => {
+    if (finished) return
+    apply()
+    rafId = window.requestAnimationFrame(loop)
+  }
+
+  const onResize = () => {
+    if (!renderer) return
+    W = sticky.clientWidth
+    H = sticky.clientHeight
+    renderer.setSize(W, H, false)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') return skipIntro()
+    // The page is held still while the intro plays.
+    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) e.preventDefault()
+  }
+  const onWheel = (e: WheelEvent) => e.preventDefault()
+  const onTouchStart = () => {}
+  const onTouchMove = (e: TouchEvent) => e.preventDefault()
+  window.addEventListener('resize', onResize, { passive: true })
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('wheel', onWheel, { passive: false })
+  window.addEventListener('touchstart', onTouchStart, { passive: true })
+  window.addEventListener('touchmove', onTouchMove, { passive: false })
+  removeListeners = () => {
+    window.removeEventListener('resize', onResize)
+    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('wheel', onWheel)
+    window.removeEventListener('touchstart', onTouchStart)
+    window.removeEventListener('touchmove', onTouchMove)
+  }
+
+  // ── Timeline ──
+  const tl = gsap.timeline({ paused: true, onComplete: finishIntro })
+  // Everything below is authored at a relaxed pace; play it 25% quicker.
+  tl.timeScale(1.25)
+  introTl = tl
+
+  // 01 · the closed book rises out of the dark
+  tl.to(S, { appear: 1, duration: 0.85, ease: 'power3.out' }, 0)
+
+  // The cover swings open while the book is still rising (no waiting on the
+  // closed book)…
+  tl.call(() => { stageIndex.value = 2 }, undefined, 0.45)
+  tl.to(S, { open: 1, duration: 0.85, ease: 'power3.inOut' }, 0.45)
+
+  // …and the pages start to riffle as the cover settles.
+  const pagesAt = 1.2
+  const flipStart = pagesAt
+  for (let i = 0; i < PAGE_COUNT; i++) {
+    const n = i / (PAGE_COUNT - 1)
+    // A quick thumb-riffle: pages snap over one after another.
+    const at = flipStart + 0.95 * Math.pow(n, 1.2)
+    tl.to(S.flips, { [i]: 1, duration: i === PAGE_COUNT - 1 ? 0.65 : 0.5, ease: 'power2.inOut' }, at)
+  }
+  const flipsEnd = flipStart + 0.95 + 0.65
+
+  tl.call(() => { stageIndex.value = 3 }, undefined, flipsEnd - 0.35)
+  // (Phones only: pull back to fit the whole logo before the last page lands.)
+  tl.to(S, { push: 1, duration: 1.15, ease: 'sine.inOut' }, flipsEnd - 1.0)
+
+
+  // 04 · the book turns and dives in to the full-screen video
+  // The printed page turns over: its back holds the hero video.
+  // A beat to take in the logo, then the page turns.
+  const reelAt = flipsEnd + 1.2
+  tl.call(() => { stageIndex.value = 4 }, undefined, reelAt)
+  tl.to(S.flips, { [REEL_PAGE]: 1, duration: 0.7, ease: 'power2.inOut' }, reelAt)
+
+  // The book turns and zooms into the video page; the real video takes over.
+  const turnAt = reelAt + 0.8
+  tl.call(warmHeroVideo, undefined, turnAt)
+  tl.to(S, { turn: 1, duration: 1.9, ease: 'power3.inOut' }, turnAt)
+  // Hand over once the camera is completely still: page and heading match,
+  // so a short dissolve is invisible.
+  tl.to(S, { dom: 1, duration: 0.2, ease: 'none' }, turnAt + 1.95)
+
+  apply()
+  // Compile every shader now so the first page turn doesn't hitch.
+  renderer.compile(scene, camera)
+  // Do the heavy one-off work up front: paint the title page and upload
+  // every texture to the GPU, so nothing stalls mid-animation.
+  drawReelPage(finalFrame(W / H).V)
+  const textures = new Set<THREE.Texture>()
+  scene.traverse((o) => {
+    const mats = (o as THREE.Mesh).material
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+      for (const key of ['map', 'emissiveMap'] as const) {
+        const tex = (m as THREE.MeshStandardMaterial)[key]
+        if (tex) textures.add(tex)
+      }
+    }
+  })
+  textures.forEach((tex) => renderer!.initTexture(tex))
+  rafId = window.requestAnimationFrame(loop)
+  requestAnimationFrame(() => {
+    if (!finished) {
+      lockScroll()
+      tl.play()
+    }
+  })
+})
+
+// Scroll-synchronized exit to the rest of the home page (reverses on scroll up)
+useScrollTrigger(
+  ({ gsap, ScrollTrigger }) => {
+    if (!sectionRef.value || !stickyRef.value) return
+
+    gsap
+      .timeline({
+        scrollTrigger: {
+          trigger: sectionRef.value,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: true,
+          onUpdate: (self) => {
+            evaporateProgress.value = Math.min(1, Math.max(0, self.progress / 0.92))
+          },
+          onLeave: () => {
+            evaporateProgress.value = 1
+            isBookActive.value = false
+            videoRef.value?.pause()
+          },
+          onEnterBack: () => {
+            isBookActive.value = true
+            if (!isVideoPaused.value) videoRef.value?.play().catch(() => {})
+          },
+        },
+      })
+      .to(
+        stickyRef.value,
+        {
+          // Like a work card: the video sheet tilts up-left and away while
+          // the Highlights sheet slides over it.
+          yPercent: -14,
+          xPercent: -4,
+          rotate: -4,
+          scale: 0.96,
+          transformOrigin: 'center center',
+          force3D: true,
+          ease: 'none',
+        },
+        0,
+      )
+
+    // Header text turns dark once the white Highlights sheet slides under it.
+    ScrollTrigger.create({
+      trigger: sectionRef.value,
+      start: 'top top',
+      end: 'bottom bottom+=48',
+      onLeave: () => setTheme('dark'),
+      onEnterBack: () => setTheme('light'),
+    })
+
+    ScrollTrigger.refresh()
+  },
+  { scope: sectionRef },
+)
+
+onUnmounted(() => {
+  window.clearTimeout(cleanUpTimer)
+  window.clearTimeout(revealTimer)
+  finished = true
+  introTl?.kill()
+  introTl = null
+  removeListeners?.()
+  removeListeners = null
+  disposeScene()
+  unlockScroll()
+})
+</script>
+
+<template>
+  <section
+    ref="sectionRef"
+    class="book-intro"
+    :class="{ 'book-intro--inactive': !isBookActive, 'book-intro--playing': isIntroPlaying }"
+    aria-label="BoredLab Editorial Book Introduction"
+  >
+    <div ref="stickyRef" class="book-intro__sticky">
+      <!-- 3D book (stages 01–04) -->
+      <canvas
+        ref="canvasRef"
+        class="book-intro__canvas"
+        :class="{ 'book-intro__canvas--hidden': isSpreadVisible }"
+        aria-hidden="true"
+      />
+      <div
+        ref="grainRef"
+        class="book-intro__filmgrain"
+        :class="{ 'book-intro__vignette--hidden': isSpreadVisible }"
+        aria-hidden="true"
+      />
+      <div
+        ref="vignetteRef"
+        class="book-intro__vignette"
+        :class="{ 'book-intro__vignette--hidden': isSpreadVisible }"
+        aria-hidden="true"
+      />
+
+      <!-- Final open spread. During the intro this layer is glued to the 3D
+           book with CSS transforms; afterwards it is plain, full-screen DOM. -->
+      <div ref="viewRef" class="book-intro__view">
+        <div ref="camRef" class="book-intro__cam">
+          <div
+            ref="spreadRef"
+            class="open-book"
+            :class="{
+              'open-book--visible': isSpreadVisible,
+              'open-book--animating': isIntroPlaying,
+            }"
+          >
+            <div class="open-book__grain" aria-hidden="true" />
+
+            <!-- FULL PAGE: hero video with BOREDLAB centred on it -->
+            <div class="open-book__page open-book__page--upper">
+              <div class="upper-frame" :class="{ 'upper-frame--live': isVideoRevealed }">
+                <video
+                  ref="videoRef"
+                  src="/media/video/vid-home-hero.mp4"
+                  class="upper-frame__video"
+                  :class="{ 'upper-frame__video--revealed': isVideoRevealed }"
+                  loop
+                  muted
+                  playsinline
+                  preload="auto"
+                  @timeupdate="onTimeUpdate"
+                  @loadedmetadata="onLoadedMetadata"
+                />
+
+                <div class="hero-title-shade" aria-hidden="true" />
+                <h1
+                  ref="titleRef"
+                  class="hero-title"
+                  :class="{ 'hero-title--liquid': isHeroLiquidReady }"
+                  aria-label="BOREDLAB"
+                >
+                  BOREDLAB
+                </h1>
+                <LiquidWordmark
+                  v-if="isSpreadVisible"
+                  class="hero-title-liquid"
+                  :class="{ 'hero-title-liquid--ready': isHeroLiquidReady }"
+                  text="BOREDLAB"
+                  color="#f4f1ea"
+                  highlight="#ffffff"
+                  tone="dark"
+                  :font-weight="900"
+                  :letter-spacing-em="-0.055"
+                  :scale-y="1.06"
+                  :viscosity="0.82"
+                  :trail-length="5"
+                  :blob-radius-ratio="0.085"
+                  :evaporate="evaporateProgress"
+                  :autoplay="false"
+                  aria-label="BOREDLAB"
+                  @ready="isHeroLiquidReady = true"
+                />
+
+                <div class="upper-hud">
+                  <div class="upper-hud__top">
+                    <span aria-hidden="true" />
+                    <span aria-hidden="true" />
+                  </div>
+
+                  <div class="upper-hud__crosshairs" aria-hidden="true">
+                    <span class="crosshair">+</span>
+                    <span class="crosshair">+</span>
+                  </div>
+
+                  <div class="upper-hud__bottom">
+                    <span aria-hidden="true" />
+
+                    <span class="ed-label hud-scroll" aria-hidden="true">SCROLL TO EXPLORE &darr;</span>
+
+                    <span class="ed-label hud-time">
+                      {{ formatTime(currentTimeSec) }} / {{ formatTime(durationSec) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cinematic HUD during the intro -->
+      <div
+        v-if="isIntroPlaying"
+        ref="hudRef"
+        class="book-intro__hud"
+        aria-hidden="true"
+      >
+        <span class="ed-label book-intro__hud-tl">BOREDLAB&reg; — VOL. 01</span>
+        <span class="ed-label book-intro__hud-tr">
+          0{{ stageIndex }} / {{ STAGES[stageIndex] }}
+        </span>
+        <span ref="timecodeRef" class="ed-label book-intro__hud-bl">TC 00:00:00:00</span>
+      </div>
+
+      <button
+        v-if="isIntroPlaying"
+        type="button"
+        class="book-intro__skip ed-label"
+        aria-label="Skip book opening animation"
+        @click="skipIntro"
+      >
+        SKIP &rarr;
+      </button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+/* Two screens tall: the video stays pinned for the first while the Highlights
+   sheet (pulled up by -100vh) slides over it. */
+.book-intro {
+  height: 200vh;
+  position: relative;
+  z-index: 0;
+}
+
+/* Above the site header only while the book animation plays. */
+.book-intro--playing {
+  z-index: calc(var(--z-header) + 40);
+}
+
+.book-intro--inactive {
+  pointer-events: none;
+}
+
+.book-intro__sticky {
+  background-color: #0b0b0b;
+  height: 100vh;
+  left: 0;
+  overflow: hidden;
+  perspective: 1800px;
+  position: sticky;
+  top: 0;
+  width: 100%;
+}
+
+.book-intro__canvas {
+  display: block;
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+  z-index: 1;
+}
+
+.book-intro__canvas--hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.book-intro__vignette {
+  background: radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.62) 100%);
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+/* Moving film grain over the intro (cheap: one tiled noise image, stepped). */
+.book-intro__filmgrain {
+  animation: book-grain 0.5s steps(4) infinite;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  inset: -10%;
+  mix-blend-mode: overlay;
+  opacity: 0.12;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+@keyframes book-grain {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-3%, 2%); }
+  50% { transform: translate(2%, -3%); }
+  75% { transform: translate(-2%, -1%); }
+  100% { transform: translate(0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-intro__filmgrain {
+    animation: none;
+  }
+}
+
+.book-intro__vignette--hidden {
+  display: none;
+}
+
+/* 3D "viewport" for the DOM spread (perspective set from the WebGL camera). */
+.book-intro__view {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+}
+
+.book-intro__cam {
+  height: 100%;
+  left: 0;
+  position: absolute;
+  top: 0;
+  transform-style: preserve-3d;
+  width: 100%;
+}
+
+.book-intro__hud {
+  color: rgba(236, 230, 218, 0.82);
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 4;
+}
+
+.book-intro__hud > span {
+  position: absolute;
+}
+
+.book-intro__hud-tl {
+  left: 1.8rem;
+  top: 1.6rem;
+}
+
+.book-intro__hud-tr {
+  right: 1.8rem;
+  top: 1.6rem;
+}
+
+.book-intro__hud-bl {
+  bottom: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  left: 1.8rem;
+}
+
+@media (min-width: 1024px) {
+  .book-intro__hud-tl,
+  .book-intro__hud-bl {
+    left: 2.1vw;
+  }
+
+  .book-intro__hud-tl,
+  .book-intro__hud-tr {
+    top: 1.6vw;
+  }
+
+  .book-intro__hud-tr {
+    right: 2.1vw;
+  }
+
+  .book-intro__hud-bl {
+    bottom: 1.6vw;
+  }
+}
+
+.book-intro__skip {
+  background: rgba(11, 11, 11, 0.6);
+  border: 1px solid rgba(236, 230, 218, 0.32);
+  bottom: 1.2rem;
+  color: #ece6da;
+  cursor: pointer;
+  min-height: 4.4rem;
+  padding: 0.55rem 1.4rem;
+  position: absolute;
+  right: 1.2rem;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  z-index: 20;
+}
+
+@media (min-width: 1024px) {
+  .book-intro__skip {
+    bottom: 1.2vw;
+    min-height: 0;
+    padding: 0.55vw 1vw;
+    right: 1.6vw;
+  }
+}
+
+.book-intro__skip:hover {
+  background: var(--c-signal);
+  border-color: var(--c-signal);
+  color: #ffffff;
+}
+
+/* ── Open spread (final hold) ───────────────────────────────────────────── */
+
+.open-book {
+  backface-visibility: hidden;
+  background-color: #ebe5d9;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  left: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 100%;
+}
+
+.open-book--visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.open-book--animating {
+  will-change: transform, opacity;
+}
+
+.open-book__grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  inset: 0;
+  mix-blend-mode: multiply;
+  opacity: 0.06;
+  pointer-events: none;
+  position: absolute;
+  z-index: 15;
+}
+
+.open-book__page {
+  position: relative;
+  width: 100%;
+}
+
+/* ── FULL PAGE (hero video) ─────────────────────────────────────────────── */
+.open-book__page--upper {
+  height: 100%;
+}
+
+.upper-frame {
+  background-color: #0b0b0b;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.upper-frame__video {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transform: scale(1.08);
+  transition:
+    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 2.4s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+}
+
+.upper-frame__video--revealed {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upper-frame__video {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* The HUD waits for the video, so the hand-off frame is only the heading. */
+.upper-frame .upper-hud {
+  opacity: 0;
+  transition: opacity 0.9s ease 0.5s;
+}
+
+.upper-frame--live .upper-hud {
+  opacity: 1;
+}
+
+.upper-hud {
+  color: #f4f1ea;
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  justify-content: space-between;
+  padding: 1rem 1.4rem 1.4rem;
+  pointer-events: none;
+  position: absolute;
+  z-index: 4;
+}
+
+@media (min-width: 1024px) {
+  .upper-hud {
+    padding: 1.1vw 1.6vw 1.3vw;
+  }
+}
+
+.upper-hud__top,
+.upper-hud__bottom {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.upper-hud__crosshairs {
+  display: flex;
+  justify-content: space-between;
+  opacity: 0.65;
+  padding: 0 2%;
+}
+
+.crosshair {
+  font-family: var(--font-sans);
+  font-size: 1.6rem;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.hud-play-btn {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: #f4f1ea;
+  cursor: pointer;
+  display: inline-flex;
+  height: 2rem;
+  padding: 0;
+  pointer-events: all;
+  position: relative;
+  width: 2rem;
+}
+
+/* Bigger invisible tap area on touch screens */
+.hud-play-btn::before {
+  content: '';
+  inset: -1.2rem;
+  position: absolute;
+}
+
+.pause-bars {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.pause-bars i {
+  background-color: currentColor;
+  display: block;
+  height: 1.1rem;
+  width: 0.22rem;
+}
+
+.hud-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.upper-hud__progress {
+  background-color: rgba(244, 241, 234, 0.45);
+  bottom: 0.6rem;
+  height: 2px;
+  left: 1.4rem;
+  position: absolute;
+  right: 1.4rem;
+}
+
+@media (min-width: 1024px) {
+  .upper-hud__progress {
+    bottom: 0.6vw;
+    left: 1.6vw;
+    right: 1.6vw;
+  }
+}
+
+.upper-hud__progress-fill {
+  background-color: var(--c-signal);
+  height: 100%;
+  transition: width 0.15s linear;
+}
+
+/* ── BOREDLAB centred on the video ──────────────────────────────────────── */
+.hero-title-shade {
+  background: radial-gradient(ellipse 60% 40% at 50% 50%, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 100%);
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+.hero-title {
+  color: #f4f1ea;
+  font-family: var(--font-sans);
+  font-size: min(18vw, 30vh);
+  font-weight: 900;
+  left: 50%;
+  letter-spacing: -0.055em;
+  line-height: 0.8;
+  margin: 0;
+  pointer-events: none;
+  position: absolute;
+  text-shadow: 0 0.04em 0.18em rgba(0, 0, 0, 0.25);
+  top: 50%;
+  transform: translate(-50%, -50%) scaleY(1.06);
+  transition: opacity 0.55s ease;
+  white-space: nowrap;
+  z-index: 3;
+}
+
+.hero-title--liquid {
+  opacity: 0;
+}
+
+.hero-title-liquid {
+  font-family: var(--font-sans);
+  font-size: min(18vw, 30vh);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+  z-index: 3;
+}
+
+.hero-title-liquid--ready {
+  opacity: 1;
+}
+
+.hud-scroll {
+  opacity: 0.8;
+}
+
+@media (max-width: 767px) {
+  .hud-scroll,
+  .hud-long {
+    display: none;
+  }
+}
+
+.ed-label {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  letter-spacing: 0.09em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+@media (min-width: 1024px) {
+  .ed-label {
+    font-size: 0.72vw;
+  }
+}
+
+.ed-label--dark {
+  color: #111111;
+}
+
+.ed-label--muted {
+  color: rgba(17, 17, 17, 0.52);
+}
+</style>

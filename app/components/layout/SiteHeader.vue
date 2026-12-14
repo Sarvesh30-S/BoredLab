@@ -62,8 +62,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     }"
   >
     <div class="header-logo">
-      <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Lab — Home" @click="onHomeClick($event)">
-        <Wordmark compact class="header-logo__svg" />
+      <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Monkey — Home" @click="onHomeClick($event)">
+        <!-- Cream logo over dark sections, black logo over light ones. -->
+        <img
+          src="/media/brand/tbm-logo-paper.png"
+          alt="The Bored Monkey — Creations & Connections"
+          class="header-logo__img header-logo__img--paper"
+          width="1299"
+          height="228"
+          decoding="async"
+        />
+        <img
+          src="/media/brand/tbm-logo-ink.png"
+          alt=""
+          aria-hidden="true"
+          class="header-logo__img header-logo__img--ink"
+          width="1299"
+          height="228"
+          decoding="async"
+        />
       </NuxtLink>
     </div>
 
@@ -171,22 +188,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .header-logo__link {
   color: currentColor;
-  display: flex;
-  height: 2.2rem;
-  width: 12.6rem;
+  display: block;
+  height: 3rem;
+  position: relative;
+  width: 17.1rem; /* logo is 1299 × 228 */
 }
 
 @media (min-width: 1024px) {
   .header-logo__link {
-    height: 1.27315vw;
-    width: 7.29167vw;
+    height: 2.2vw;
+    width: 12.53vw;
   }
 }
 
-.header-logo__svg {
+.header-logo__img {
+  display: block;
   height: 100%;
-  transition: color 0.6s var(--ease-expo-out);
+  inset: 0;
+  object-fit: contain;
+  position: absolute;
+  transition: opacity 0.6s var(--ease-expo-out);
   width: 100%;
+}
+
+.header-logo__img--ink {
+  opacity: 0;
+}
+
+.header--dark:not(.header--nav-open) .header-logo__img--paper {
+  opacity: 0;
+}
+
+.header--dark:not(.header--nav-open) .header-logo__img--ink {
+  opacity: 1;
 }
 
 .dot {

@@ -9,16 +9,13 @@ const acetateRef = ref<HTMLElement | null>(null)
 
 const isVisible = ref(true)
 const isVideoPlaying = ref(true)
-// When returning to `/` after the initial preloader already ran and unmounted
-// the previous hero instance, render the Wordmark directly inside .home-hero__wrapper.
-const showFallbackWordmark = ref(isDone.value)
+const isLiquidReady = ref(false)
 
 onMounted(() => {
-  markHeroVisible()
-  setTheme('light')
-  if (isDone.value && wrapperRef.value && wrapperRef.value.children.length === 0) {
-    showFallbackWordmark.value = true
+  if (isDone.value) {
+    markHeroVisible()
   }
+  setTheme('light')
 })
 
 useScrollTrigger(
@@ -109,11 +106,22 @@ useScrollTrigger(
     <div
       ref="wrapperRef"
       class="home-hero__wrapper"
+      :class="{ 'home-hero__wrapper--liquid': isLiquidReady }"
     >
-      <div v-if="showFallbackWordmark" class="home-hero__wordmark">
+      <div class="home-hero__wordmark">
         <Wordmark class="home-hero__logo" />
       </div>
-      <!-- Otherwise Preloader re-parents .preloader__wrapper (Wordmark + ®) here on initial load -->
+
+      <div v-if="isDone" class="home-hero__liquid-slot">
+        <LiquidWordmark
+          color="#e8e9ee"
+          highlight="#ffffff"
+          :viscosity="0.55"
+          :trail-length="8"
+          :autoplay="true"
+          @ready="isLiquidReady = true"
+        />
+      </div>
     </div>
   </section>
 </template>
@@ -191,6 +199,29 @@ useScrollTrigger(
 .home-hero__wrapper :deep(svg) {
   height: auto;
   position: relative;
+}
+
+.home-hero__wrapper--liquid :deep(.preloader__wrapper),
+.home-hero__wrapper--liquid :deep(.home-hero__wordmark) {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.home-hero__liquid-slot {
+  aspect-ratio: 1684 / 419;
+  bottom: 0.8rem;
+  left: 0.8rem;
+  position: absolute;
+  right: 0.8rem;
+  z-index: 2;
+}
+
+@media (min-width: 1024px) {
+  .home-hero__liquid-slot {
+    bottom: 1.27315vw;
+    left: 1.27315vw;
+    right: 1.27315vw;
+  }
 }
 
 .home-hero__layer {

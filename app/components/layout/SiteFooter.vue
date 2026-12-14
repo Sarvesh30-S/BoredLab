@@ -216,7 +216,7 @@ const onSubmitNewsletter = () => {
     <!-- Tilting Wordmark Layer -->
     <div ref="wrapperRef" class="footer__wrapper">
       <div ref="svgWrapperRef" class="footer__svg-wrapper gutters">
-        <Wordmark compact class="footer__svg" />
+        <span class="footer__wordmark" aria-label="BOREDLAB">BOREDLAB</span>
       </div>
     </div>
 
@@ -513,9 +513,21 @@ const onSubmitNewsletter = () => {
   }
 }
 
-.footer__svg {
-  display: flex;
-  height: auto;
+.footer__wordmark {
+  color: currentColor;
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 18.8vw;
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.78;
+  text-align: center;
+  text-transform: uppercase;
+  transform: scaleY(1.06);
+  transform-origin: center bottom;
+  user-select: none;
+  white-space: nowrap;
+  width: 100%;
 }
 
 .footer__scroller {
@@ -570,7 +582,7 @@ const onSubmitNewsletter = () => {
 
 .footer__content {
   background-color: var(--c-signal);
-  color: var(--c-paper);
+  color: var(--c-ink);
   position: relative;
   top: 0.1rem;
 }
@@ -751,7 +763,7 @@ const onSubmitNewsletter = () => {
 }
 
 .newsletter {
-  color: var(--c-paper);
+  color: var(--c-ink);
   position: relative;
 }
 
@@ -783,12 +795,12 @@ const onSubmitNewsletter = () => {
 }
 
 .form-input__el::placeholder {
-  color: var(--c-paper);
+  color: var(--c-ink);
   font-weight: 470;
 }
 
 .form-input__el:-webkit-autofill {
-  -webkit-text-fill-color: #fff;
+  -webkit-text-fill-color: var(--c-ink);
   background-color: var(--c-signal);
   transition: background-color 5000s;
 }
