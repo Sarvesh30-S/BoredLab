@@ -16,7 +16,7 @@
  */
 import * as THREE from 'three'
 import type gsapType from 'gsap'
-import LiquidWordmark from '~/components/ui/LiquidWordmark.vue'
+import ParticleWordmark from '~/components/ui/ParticleWordmark.vue'
 
 const sectionRef = ref<HTMLElement | null>(null)
 const stickyRef = ref<HTMLElement | null>(null)
@@ -29,12 +29,64 @@ const timecodeRef = ref<HTMLElement | null>(null)
 const hudRef = ref<HTMLElement | null>(null)
 const vignetteRef = ref<HTMLElement | null>(null)
 const grainRef = ref<HTMLElement | null>(null)
+const mangaBgRef = ref<HTMLElement | null>(null)
+const mangaPieceRefs = ref<HTMLElement[]>([])
 const titleRef = ref<HTMLElement | null>(null)
+
+const mangaBgSrc = '/media/intro/manga-bg-dense.jpg'
+
+// 6 interlocking jagged torn-paper shards that share exact tear boundaries (+0.4% overlap)
+// so when they fly in and attach, they lock into one seamless continuous manga page.
+const MANGA_PIECES = [
+  {
+    clip: 'polygon(0% 0%, 33.6% 0%, 32.2% 14%, 34.6% 28%, 32.5% 40%, 35.1% 52%, 22% 49.4%, 11% 51.8%, 0% 49.8%)',
+    fromX: '-16vw',
+    fromY: '-18vh',
+    fromRot: -7,
+    delay: 0,
+  },
+  {
+    clip: 'polygon(33.0% 0%, 67.2% 0%, 68.5% 15%, 66.1% 30%, 68.2% 42%, 66.4% 51%, 52% 49.2%, 34.4% 52.3%, 31.9% 40%, 34.1% 28%, 31.6% 14%)',
+    fromX: '2vw',
+    fromY: '-24vh',
+    fromRot: 5,
+    delay: 0.06,
+  },
+  {
+    clip: 'polygon(66.6% 0%, 100% 0%, 100% 50.4%, 84% 48.6%, 66.0% 51.2%, 67.8% 42%, 65.6% 30%, 67.9% 15%)',
+    fromX: '18vw',
+    fromY: '-16vh',
+    fromRot: 8,
+    delay: 0.12,
+  },
+  {
+    clip: 'polygon(0% 49.2%, 11% 51.2%, 22% 48.8%, 35.1% 51.5%, 32.7% 66%, 34.4% 80%, 32.1% 92%, 33.8% 100%, 0% 100%)',
+    fromX: '-20vw',
+    fromY: '16vh',
+    fromRot: 6,
+    delay: 0.08,
+  },
+  {
+    clip: 'polygon(34.4% 51.5%, 52% 48.6%, 66.4% 50.5%, 68.1% 65%, 65.9% 79%, 68.4% 92%, 66.7% 100%, 33.2% 100%, 31.6% 92%, 33.9% 80%, 32.2% 66%)',
+    fromX: '-3vw',
+    fromY: '24vh',
+    fromRot: -5,
+    delay: 0.14,
+  },
+  {
+    clip: 'polygon(65.8% 50.6%, 84% 48.0%, 100% 49.8%, 100% 100%, 66.1% 100%, 67.8% 92%, 65.4% 79%, 67.6% 65%)',
+    fromX: '16vw',
+    fromY: '18vh',
+    fromRot: -7,
+    delay: 0.18,
+  },
+] as const
 
 const { reducedMotion } = useReducedMotion()
 const { setTheme } = useHeaderTheme()
 const { start: startLenis, stop: stopLenis } = useLenis()
 const nuxtApp = useNuxtApp()
+const bookIntroPlayed = useState<boolean>('boredlab-book-intro-played', () => false)
 
 const STAGES = ['', 'COVER', 'PAGES', 'PRINT', 'FILM'] as const
 const stageIndex = ref(1)
@@ -694,15 +746,18 @@ onMounted(async () => {
   const canvas = canvasRef.value
   const sticky = stickyRef.value
 
-  if (reducedMotion.value || !canvas || !gsap || !sticky) {
+  if (reducedMotion.value || bookIntroPlayed.value || !canvas || !gsap || !sticky) {
+    bookIntroPlayed.value = true
     finished = true
     showSpreadStatic()
     revealHeroVideo()
     return
   }
+  bookIntroPlayed.value = true
 
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
+    renderer.setClearColor(0x000000, 0)
   } catch {
     finished = true
     showSpreadStatic()
@@ -744,7 +799,6 @@ onMounted(async () => {
   renderer.toneMappingExposure = 0
 
   scene = new THREE.Scene()
-  scene.background = new THREE.Color('#0b0b0b')
 
   const camera = new THREE.PerspectiveCamera(FOV, W / H, 0.05, 100)
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
@@ -967,7 +1021,7 @@ onMounted(async () => {
     // Canvas: at least one texel per device pixel at the landing.
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const pxPerWorld = (H / V) * dpr
-    const cw = Math.min(renderer!.capabilities.maxTextureSize, 4096, Math.ceil(PAGE_SPAN * pxPerWorld))
+    const cw = Math.min(renderer!.capabilities.maxTextureSize, 2048, Math.ceil(PAGE_SPAN * pxPerWorld))
     const ch = Math.round((cw * PAGE_H) / PAGE_SPAN)
     if (reelCanvas.width !== cw || reelCanvas.height !== ch) {
       reelCanvas.width = cw
@@ -1157,7 +1211,8 @@ onMounted(async () => {
     const o = S.open
     const tr = S.turn
 
-    // Book pose
+    // Book stays hidden until the torn manga background finishes attaching.
+    book.visible = a > 0.002
     book.position.y = lerp(-0.55, 0, a)
     book.rotation.x = lerp(lerp(lerp(-0.62, -0.24, a), -0.035, o), 0, tr)
     book.rotation.y = lerp(lerp(0.55, 0.14, a), 0, o)
@@ -1169,29 +1224,22 @@ onMounted(async () => {
     spine.scale.z = Math.max(0.02, 1 - o)
     for (let i = 0; i < TOTAL_PAGES; i++) shapePage(pages[i]!, S.flips[i]!)
 
-    // Camera: closed → open → print push-in → final dive.
-    const closedD = fitDistance(COVER_W * 1.75, COVER_H * 1.38, aspect) * lerp(1.35, 1, a)
-    // Open, the book nearly fills the screen: its corners stay in view with a
-    // thin (~1.5%) band of background around the closest edges. Tall phone
-    // screens can't show the corners without lots of black, so there the
-    // pages fill the screen, and ease back just enough to read the word.
-    // The whole book stays in view, all four edges, with a thin band of
-    // background (~2%) around whichever edges are closest to the screen.
-    // On very wide screens that leaves some background at the sides.
+    // Camera: closed → open → final dive (no zoom-in/scale-out yo-yo on portrait phones).
+    const closedD = fitDistance(COVER_W * 1.75, COVER_H * 1.38, aspect) * lerp(aspect >= 1 ? 1.35 : 1.15, 1, a)
     const bookFrame = Math.max(
       (COVER_W * 2 * 1.04) / 2 / aspect / tanHalf,
       (COVER_H * 1.06) / 2 / tanHalf,
     )
-    const openD = aspect >= 1 ? bookFrame : coverDistance(SPREAD_W * 0.95, PAGE_H * 0.95, aspect)
-    const printD = aspect >= 1 ? bookFrame : fitDistance(SPREAD_W * 0.94, PAGE_H, aspect)
+    const openD = bookFrame
+    const printD = bookFrame
     let cx = lerp(COVER_W / 2, 0, o)
     let cy = 0
     let cz = lerp(lerp(closedD, openD, o), printD, S.push) + closedTop
     const fin = finalFrame(aspect)
     cx = lerp(cx, fin.x, tr)
     cy = lerp(cy, fin.y, tr)
-    // The camera pulls back a touch mid-turn, like a crane swinging round.
-    cz = lerp(cz, fin.z, tr) + Math.sin(Math.PI * tr) * 0.45
+    // The camera pulls back a touch mid-turn on landscape, and glides smoothly on portrait.
+    cz = lerp(cz, fin.z, tr) + (aspect >= 1 ? Math.sin(Math.PI * tr) * 0.45 : 0)
     // Slow handheld drift; it dies away as the camera locks onto the video.
     const t = (performance.now() - clockStart) / 1000
     const drift = Math.max(0, 1 - tr * 1.25) * a
@@ -1246,6 +1294,7 @@ onMounted(async () => {
     // Vignette and grain clear away as the camera lands, so nothing changes
     // at the moment the page hands over to the real heading.
     const clear = String(Math.max(0, 1 - tr * 1.15))
+    if (mangaBgRef.value) mangaBgRef.value.style.opacity = String(Math.max(0, 1 - tr * 1.35))
     if (vignetteRef.value) vignetteRef.value.style.opacity = clear
     if (grainRef.value) grainRef.value.style.opacity = String(0.12 * Math.max(0, 1 - tr * 1.15))
     if (hudRef.value) hudRef.value.style.opacity = String(Math.max(0, Math.min(a * 1.4, 1 - tr * 1.6)))
@@ -1291,20 +1340,48 @@ onMounted(async () => {
 
   // ── Timeline ──
   const tl = gsap.timeline({ paused: true, onComplete: finishIntro })
-  // Everything below is authored at a relaxed pace; play it 25% quicker.
-  tl.timeScale(1.25)
+  // Play at 1.35x so the torn-paper attach (~1.1s) and book sequence (~3.9s) are both clearly visible.
+  tl.timeScale(1.35)
   introTl = tl
 
-  // 01 · the closed book rises out of the dark
-  tl.to(S, { appear: 1, duration: 0.85, ease: 'power3.out' }, 0)
+  // 00 · torn manga pieces fly in and attach together first
+  for (let i = 0; i < MANGA_PIECES.length; i++) {
+    const pieceEl = mangaPieceRefs.value[i]
+    const spec = MANGA_PIECES[i]
+    if (!pieceEl || !spec) continue
+    tl.fromTo(
+      pieceEl,
+      {
+        x: spec.fromX,
+        y: spec.fromY,
+        rotation: spec.fromRot,
+        opacity: 0,
+        scale: 1.1,
+      },
+      {
+        x: 0,
+        y: 0,
+        rotation: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.85,
+        ease: 'power3.out',
+      },
+      i * 0.14,
+    )
+  }
+
+  // 01 · once the background is connected, the closed book rises onto it
+  const bookAt = 1.45
+  tl.to(S, { appear: 1, duration: 0.85, ease: 'power3.out' }, bookAt)
 
   // The cover swings open while the book is still rising (no waiting on the
   // closed book)…
-  tl.call(() => { stageIndex.value = 2 }, undefined, 0.45)
-  tl.to(S, { open: 1, duration: 0.85, ease: 'power3.inOut' }, 0.45)
+  tl.call(() => { stageIndex.value = 2 }, undefined, bookAt + 0.45)
+  tl.to(S, { open: 1, duration: 0.85, ease: 'power3.inOut' }, bookAt + 0.45)
 
   // …and the pages start to riffle as the cover settles.
-  const pagesAt = 1.2
+  const pagesAt = bookAt + 1.2
   const flipStart = pagesAt
   for (let i = 0; i < PAGE_COUNT; i++) {
     const n = i / (PAGE_COUNT - 1)
@@ -1321,18 +1398,24 @@ onMounted(async () => {
 
   // 04 · the book turns and dives in to the full-screen video
   // The printed page turns over: its back holds the hero video.
-  // A beat to take in the logo, then the page turns.
-  const reelAt = flipsEnd + 1.2
+  // A brief beat to take in the logo, then the page turns.
+  const reelAt = flipsEnd + 0.55
   tl.call(() => { stageIndex.value = 4 }, undefined, reelAt)
-  tl.to(S.flips, { [REEL_PAGE]: 1, duration: 0.7, ease: 'power2.inOut' }, reelAt)
+  tl.to(S.flips, { [REEL_PAGE]: 1, duration: 0.6, ease: 'power2.inOut' }, reelAt)
 
   // The book turns and zooms into the video page; the real video takes over.
-  const turnAt = reelAt + 0.8
+  const turnAt = reelAt + 0.62
   tl.call(warmHeroVideo, undefined, turnAt)
-  tl.to(S, { turn: 1, duration: 1.9, ease: 'power3.inOut' }, turnAt)
+  tl.to(S, { turn: 1, duration: 1.65, ease: 'power3.inOut' }, turnAt)
   // Hand over once the camera is completely still: page and heading match,
   // so a short dissolve is invisible.
-  tl.to(S, { dom: 1, duration: 0.2, ease: 'none' }, turnAt + 1.95)
+  tl.to(S, { dom: 1, duration: 0.2, ease: 'none' }, turnAt + 1.7)
+
+  // If Inter Variable finishes loading after the 1200ms race, repaint the title page cleanly.
+  document.fonts?.ready.then(() => {
+    reelKey = ''
+    if (!finished && renderer) drawReelPage(finalFrame(W / H).V)
+  })
 
   apply()
   // Compile every shader now so the first page turn doesn't hitch.
@@ -1437,6 +1520,25 @@ onUnmounted(() => {
     aria-label="BoredLab Editorial Book Introduction"
   >
     <div ref="stickyRef" class="book-intro__sticky">
+      <!-- Crisp manga panel collage background behind the 3D book (torn-paper reverse attach) -->
+      <div
+        ref="mangaBgRef"
+        class="book-intro__manga-bg"
+        :class="{ 'book-intro__manga-bg--hidden': isSpreadVisible }"
+        aria-hidden="true"
+      >
+        <div
+          v-for="(piece, idx) in MANGA_PIECES"
+          :key="idx"
+          :ref="(el) => { if (el) mangaPieceRefs[idx] = el as HTMLElement }"
+          class="book-intro__manga-piece"
+          :style="{ clipPath: piece.clip }"
+        >
+          <img :src="mangaBgSrc" alt="" class="book-intro__manga-img" decoding="async" />
+        </div>
+        <div class="book-intro__manga-scrim" />
+      </div>
+
       <!-- 3D book (stages 01–04) -->
       <canvas
         ref="canvasRef"
@@ -1496,23 +1598,12 @@ onUnmounted(() => {
                 >
                   BOREDLAB
                 </h1>
-                <LiquidWordmark
+                <ParticleWordmark
                   v-if="isSpreadVisible"
-                  class="hero-title-liquid"
-                  :class="{ 'hero-title-liquid--ready': isHeroLiquidReady }"
                   text="BOREDLAB"
                   color="#f4f1ea"
-                  highlight="#ffffff"
-                  tone="dark"
-                  :font-weight="900"
-                  :letter-spacing-em="-0.055"
-                  :scale-y="1.06"
-                  :viscosity="0.82"
-                  :trail-length="5"
-                  :blob-radius-ratio="0.085"
+                  accent-color="#fec52d"
                   :evaporate="evaporateProgress"
-                  :autoplay="false"
-                  aria-label="BOREDLAB"
                   @ready="isHeroLiquidReady = true"
                 />
 
@@ -1599,6 +1690,40 @@ onUnmounted(() => {
   width: 100%;
 }
 
+.book-intro__manga-bg {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+}
+
+.book-intro__manga-bg--hidden {
+  display: none;
+}
+
+.book-intro__manga-piece {
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.75));
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  will-change: transform, opacity;
+}
+
+.book-intro__manga-img {
+  display: block;
+  filter: contrast(1.1) brightness(0.76);
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.book-intro__manga-scrim {
+  background: radial-gradient(ellipse at 50% 50%, rgba(11, 11, 11, 0.22) 25%, rgba(11, 11, 11, 0.65) 100%);
+  inset: 0;
+  position: absolute;
+}
+
 .book-intro__canvas {
   display: block;
   height: 100%;
@@ -1671,11 +1796,12 @@ onUnmounted(() => {
 }
 
 .book-intro__hud {
-  color: rgba(236, 230, 218, 0.82);
+  color: rgba(236, 230, 218, 0.92);
   inset: 0;
   opacity: 0;
   pointer-events: none;
   position: absolute;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
   z-index: 4;
 }
 
@@ -1966,20 +2092,6 @@ onUnmounted(() => {
 
 .hero-title--liquid {
   opacity: 0;
-}
-
-.hero-title-liquid {
-  font-family: var(--font-sans);
-  font-size: min(18vw, 30vh);
-  font-weight: 900;
-  letter-spacing: -0.055em;
-  opacity: 0;
-  transition: opacity 0.55s ease;
-  z-index: 3;
-}
-
-.hero-title-liquid--ready {
-  opacity: 1;
 }
 
 .hud-scroll {

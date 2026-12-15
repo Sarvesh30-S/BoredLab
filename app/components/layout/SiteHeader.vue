@@ -3,12 +3,14 @@ const route = useRoute()
 const { isDone, isHeroVisible } = usePreloader()
 const { theme } = useHeaderTheme()
 const { scrollTo } = useLenis()
+const bookIntroPlayed = useState<boolean>('boredlab-book-intro-played', () => false)
 
 const isHome = computed(() => route.path === '/')
 const isMobileNavOpen = ref(false)
 
 const onHomeClick = (e: MouseEvent) => {
   isMobileNavOpen.value = false
+  bookIntroPlayed.value = true
   if (route.path === '/') {
     e.preventDefault()
     scrollTo(0, { duration: 0.9, force: true })
@@ -17,9 +19,12 @@ const onHomeClick = (e: MouseEvent) => {
 
 const onNavClick = (to: string, e: MouseEvent) => {
   isMobileNavOpen.value = false
-  if (to === '/' && route.path === '/') {
-    e.preventDefault()
-    scrollTo(0, { duration: 0.9, force: true })
+  if (to === '/') {
+    bookIntroPlayed.value = true
+    if (route.path === '/') {
+      e.preventDefault()
+      scrollTo(0, { duration: 0.9, force: true })
+    }
   }
 }
 
@@ -112,7 +117,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               @click="onNavClick(item.to, $event)"
             >
               <span class="dot dot--8 dot--red dot--filled" aria-hidden="true" />
-              <span class="link__label">{{ item.label }}</span>
+              <span class="link__label" :data-label="item.label">
+                <span class="link__text">{{ item.label }}</span>
+              </span>
             </NuxtLink>
             <i class="nav-item__slash" aria-hidden="true">/</i>
           </li>
@@ -223,6 +230,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   opacity: 1;
 }
 
+.header--nav-open .header-logo__img--paper {
+  filter: brightness(0);
+}
+
 .dot {
   display: flex;
   position: relative;
@@ -265,12 +276,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .nav-toggle {
   border: 0;
   color: currentColor;
+  cursor: pointer;
   display: flex;
   line-height: 0;
   padding: 0;
   position: absolute;
   right: 0.8rem;
   top: 0;
+  transition: color 0.3s ease;
   z-index: var(--z-header);
 }
 
@@ -279,6 +292,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   content: '';
   inset: -1.6rem -0.8rem;
   position: absolute;
+}
+
+@media (hover: hover) {
+  .nav-toggle:not(.nav-toggle--open):hover {
+    color: var(--c-signal);
+  }
 }
 
 .nav-toggle__bar {
@@ -297,7 +316,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 @media (min-width: 1024px) {
   .nav-toggle {
-    display: none;
+    right: 1.2vw;
+    top: 0.4vw;
+  }
+
+  .nav-toggle__svg--burger {
+    height: clamp(1.8rem, 1.25vw, 2.4rem);
+    width: clamp(6.6rem, 4.6vw, 8.8rem);
   }
 }
 
@@ -307,68 +332,42 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .nav {
-  color: currentColor;
+  background-color: var(--c-canvas);
+  color: var(--c-paper);
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  transform: translate(20%, -110%) rotate(8deg);
+  transition: transform 0.8s var(--ease-in-out-hard);
   z-index: var(--z-nav);
 }
 
-@media (max-width: 1023px) {
-  .nav {
-    background-color: var(--c-canvas);
-    color: var(--c-paper);
-    inset: 0;
-    pointer-events: none;
-    position: fixed;
-    transform: translate(20%, -110%) rotate(8deg);
-    transition: transform 0.8s var(--ease-in-out-hard);
-  }
-
-  .nav--open {
-    pointer-events: all;
-    transform: translate(0) rotate(0);
-    transition-timing-function: var(--ease-quart-out);
-  }
-}
-
-@media (min-width: 1024px) {
-  .nav {
-    display: flex;
-    grid-column: 5 / span 5;
-    justify-content: flex-end;
-    margin-right: 0.46296vw;
-  }
+.nav--open {
+  pointer-events: all;
+  transform: translate(0) rotate(0);
+  transition-timing-function: var(--ease-quart-out);
 }
 
 .nav__wrapper {
   display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  transform: translate(30%, -80%) rotate(14deg);
+  transition: transform 0.8s var(--ease-in-out-hard);
 }
 
-@media (min-width: 1024px) {
-  .nav__wrapper {
-    justify-content: flex-end;
-  }
+.nav__wrapper::before {
+  background-color: var(--c-signal);
+  content: '';
+  inset: 0;
+  position: absolute;
 }
 
-@media (max-width: 1023px) {
-  .nav__wrapper {
-    flex-direction: column;
-    height: 100%;
-    position: relative;
-    transform: translate(30%, -80%) rotate(14deg);
-    transition: transform 0.8s var(--ease-in-out-hard);
-  }
-
-  .nav__wrapper::before {
-    background-color: var(--c-signal);
-    content: '';
-    inset: 0;
-    position: absolute;
-  }
-
-  .nav--open .nav__wrapper {
-    transform: translate(0) rotate(0);
-    transition-delay: 0.1s;
-    transition-timing-function: var(--ease-quart-out);
-  }
+.nav--open .nav__wrapper {
+  transform: translate(0) rotate(0);
+  transition-delay: 0.1s;
+  transition-timing-function: var(--ease-quart-out);
 }
 
 .nav__list {
@@ -376,14 +375,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   flex-direction: column;
   padding: 7rem 0.8rem;
   position: relative;
-  row-gap: 0.2rem;
+  row-gap: 0.4rem;
   z-index: 1;
 }
 
 @media (min-width: 1024px) {
   .nav__list {
-    flex-direction: row;
-    padding: unset;
+    padding: 7.5vw 1.8vw;
+    row-gap: 1.1vw;
   }
 }
 
@@ -391,49 +390,42 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
 }
 
-@media (max-width: 1023px) {
-  .nav__list {
-    row-gap: 0.4rem;
-  }
+.nav-item__link {
+  padding: 0.4rem 0;
+  transition: transform 0.4s var(--ease-expo-out);
+}
 
-  /* 37px -> 45px rows: comfortable thumb targets in the open menu */
-  .nav-item__link {
-    padding: 0.4rem 0;
-  }
+.nav-item__link:hover,
+.nav-item__link:focus-visible {
+  transform: translateX(1rem);
+}
 
-  .nav-item.p4 {
-    font-size: 4.6rem;
-    font-weight: 470;
-    letter-spacing: -0.03em;
-    line-height: 0.8;
-  }
+.nav-item__link:hover .dot,
+.nav-item__link:focus-visible .dot {
+  color: var(--c-ink);
+  transform: scale(1);
+}
+
+.nav-item__link:hover .link__label::after,
+.nav-item__link:focus-visible .link__label::after {
+  color: var(--c-ink);
+}
+
+.nav-item.p4 {
+  font-size: 4.6rem;
+  font-weight: 470;
+  letter-spacing: -0.03em;
+  line-height: 0.8;
 }
 
 @media (min-width: 1024px) {
-  .nav-item {
-    transition: transform 0.6s var(--ease-expo-out);
-  }
-
-  .header--preloader-done .nav-item .dot {
-    transition-delay: 0.2s;
-  }
-
-  .nav-item:last-child .nav-item__slash {
-    display: none;
+  .nav-item.p4 {
+    font-size: clamp(4.8rem, 6.2vw, 9.6rem);
   }
 }
 
 .nav-item__slash {
   display: none;
-}
-
-@media (min-width: 1024px) {
-  .nav-item__slash {
-    color: currentColor;
-    display: flex;
-    padding: 0 0.2em;
-    transition: color 0.6s var(--ease-expo-out);
-  }
 }
 
 .link {
@@ -445,14 +437,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .link--has-dot {
   align-items: center;
-  column-gap: 0.5rem;
-}
-
-@media (min-width: 1024px) {
-  .link--has-dot {
-    align-items: baseline;
-    column-gap: 0.28935vw;
-  }
+  column-gap: 0.8rem;
 }
 
 .link .dot {
@@ -460,21 +445,42 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   transition: transform 0.4s var(--ease-expo-out), color 0.6s var(--ease-expo-out);
 }
 
-.link.router-link-active .dot,
-.link.router-link-exact-active .dot {
-  transform: scale(1);
+.link__label {
+  display: inline-block;
+  overflow: hidden;
+  position: relative;
 }
 
-@media (min-width: 1024px) {
-  .header--preloader .nav-item__link .dot--red,
-  .header--preloader .nav-item__link.router-link-active,
-  .header--preloader .nav-item__link.router-link-exact-active {
-    color: var(--c-paper);
-  }
+.link__text {
+  display: inline-block;
+  transition: transform 0.45s var(--ease-expo-out);
+}
 
-  .nav-item__link.router-link-active,
-  .nav-item__link.router-link-exact-active {
-    color: var(--c-signal);
-  }
+.link__label::after {
+  content: attr(data-label);
+  left: 0;
+  position: absolute;
+  top: 0;
+  transform: translateY(108%);
+  transition: transform 0.45s var(--ease-expo-out), color 0.3s ease;
+  white-space: nowrap;
+}
+
+.link:hover .link__text,
+.link:focus-visible .link__text {
+  transform: translateY(-108%);
+}
+
+.link:hover .link__label::after,
+.link:focus-visible .link__label::after {
+  transform: translateY(0);
+}
+
+.link:hover .dot,
+.link:focus-visible .dot,
+.link.router-link-active .dot,
+.link.router-link-exact-active .dot {
+  color: var(--c-ink);
+  transform: scale(1);
 }
 </style>

@@ -199,8 +199,11 @@ const fileName = (s: string) => `TBL/${props.code}/${s.toUpperCase().replace(/[^
         :tabindex="c.id === tab ? 0 : -1"
         @click="setTab(c.id)"
       >
-        <span class="p7 fw440">[ {{ pad(i + 1) }} ]</span>
-        <span class="p6 ttu">{{ c.label }}</span>
+        <span class="process__tab-num p7 fw440">
+          <span class="process__tab-dot" aria-hidden="true" />
+          [ {{ pad(i + 1) }} ]
+        </span>
+        <span class="process__tab-label p6 ttu">{{ c.label }}</span>
       </button>
     </div>
 
@@ -320,17 +323,6 @@ const fileName = (s: string) => `TBL/${props.code}/${s.toUpperCase().replace(/[^
               <h3 class="h4">{{ frame.scene.title }}</h3>
               <p class="p6"><b class="p7 fw440">{{ frame.id }}</b>&ensp;{{ frame.text }}</p>
               <p class="p6 process__note"><span class="process__dot" aria-hidden="true" />{{ frame.scene.colour }}</p>
-              <ol class="process__scenes" aria-label="Jump to scene">
-                <li v-for="(s, si) in P.storyboard" :key="s.n">
-                  <button
-                    type="button"
-                    class="process__scene p7 fw440"
-                    :class="{ 'is-active': frame.si === si }"
-                    :aria-label="`Scene ${s.n}: ${s.title}`"
-                    @click="slide = sceneStart(si)"
-                  >{{ s.n }}</button>
-                </li>
-              </ol>
             </template>
 
             <template v-else-if="tab === 'casting'">
@@ -421,12 +413,12 @@ const fileName = (s: string) => `TBL/${props.code}/${s.toUpperCase().replace(/[^
 .process {
   background-color: var(--c-paper);
   color: var(--c-ink);
-  padding-bottom: 16rem;
+  padding-bottom: 6rem;
 }
 
 @media (min-width: 1024px) {
   .process {
-    padding-bottom: 18.51852vw;
+    padding-bottom: 5.5vw;
   }
 }
 
@@ -494,65 +486,128 @@ const fileName = (s: string) => `TBL/${props.code}/${s.toUpperCase().replace(/[^
 .process__tab {
   align-items: baseline;
   color: inherit;
+  cursor: pointer;
   display: flex;
   flex: 0 0 auto;
   gap: 0.6rem;
-  opacity: 0.4;
-  padding: 1.2rem 1.6rem 1.2rem 0;
+  opacity: 0.52;
+  padding: 1.2rem 1.4rem;
   position: relative;
   text-align: left;
   white-space: nowrap;
 }
 
+.process__tab::before {
+  background-color: var(--c-signal);
+  content: '';
+  inset: 0;
+  position: absolute;
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  z-index: 0;
+}
+
+.process__tab-num,
+.process__tab-label {
+  position: relative;
+  z-index: 1;
+}
+
+.process__tab-num {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.process__tab-dot {
+  background-color: var(--c-ink);
+  border-radius: 50%;
+  display: inline-block;
+  height: 0.45rem;
+  transform: scale(0);
+  width: 0.45rem;
+}
+
 @media (min-width: 1024px) {
   .process__tab {
+    border-right: 0.1rem solid rgba(11, 11, 11, 0.12);
     flex-direction: column;
-    gap: 0.23148vw;
-    padding: 0.69444vw 0.46296vw 0.92593vw 0;
+    gap: 0.32vw;
+    padding: 0.85vw 0.85vw 0.95vw;
     white-space: normal;
+  }
+
+  .process__tab:last-child {
+    border-right: none;
   }
 }
 
 .process__tab::after {
-  background-color: var(--c-signal);
-  bottom: -0.1rem;
+  background-color: var(--c-ink);
+  bottom: 0;
   content: '';
   height: 0.2rem;
   left: 0;
   position: absolute;
-  right: 1.6rem;
+  right: 0;
   transform: scaleX(0);
   transform-origin: 0 50%;
-}
-
-@media (min-width: 1024px) {
-  .process__tab::after {
-    right: 0.46296vw;
-  }
+  z-index: 1;
 }
 
 .process__tab.is-active {
-  color: var(--c-signal);
+  color: var(--c-ink);
   opacity: 1;
 }
 
-.process__tab.is-active::after {
-  transform: scaleX(1);
+.process__tab.is-active::before {
+  transform: scaleY(1);
+}
+
+.process__tab.is-active .process__tab-dot {
+  transform: scale(1);
+}
+
+.process__tab.is-active .process__tab-label {
+  font-weight: 560;
+}
+
+.process__tab:focus-visible {
+  outline: 0.15rem solid var(--c-ink);
+  outline-offset: -0.15rem;
 }
 
 @media (hover: hover) {
-  .process__tab:hover {
+  .process__tab:not(.is-active):hover {
+    background-color: rgba(11, 11, 11, 0.04);
     opacity: 1;
+  }
+
+  .process__tab:not(.is-active):hover::after {
+    transform: scaleX(1);
+  }
+
+  .process__tab:not(.is-active):hover .process__tab-label {
+    transform: translateX(0.25rem);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .process__tab {
-    transition: opacity 0.3s var(--ease-expo-out), color 0.3s var(--ease-expo-out);
+    transition: opacity 0.3s var(--ease-expo-out), color 0.3s var(--ease-expo-out), background-color 0.3s var(--ease-expo-out);
+  }
+
+  .process__tab::before {
+    transition: transform 0.5s var(--ease-expo-out);
   }
 
   .process__tab::after {
-    transition: transform 0.6s var(--ease-expo-out);
+    transition: transform 0.45s var(--ease-expo-out);
+  }
+
+  .process__tab-dot,
+  .process__tab-label {
+    transition: transform 0.45s var(--ease-expo-out);
   }
 }
 
@@ -570,7 +625,7 @@ const fileName = (s: string) => `TBL/${props.code}/${s.toUpperCase().replace(/[^
 
 @media (min-width: 1024px) {
   .process__panel {
-    min-height: 50vw;
+    min-height: 28vw;
   }
 }
 
@@ -698,46 +753,6 @@ const fileName = (s: string) => `TBL/${props.code}/${s.toUpperCase().replace(/[^
 
 .process__hl {
   color: var(--c-signal);
-}
-
-/* Scene jump chips */
-.process__scenes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding-top: 0.4rem;
-}
-
-.process__scene {
-  border: 0.1rem solid currentColor;
-  border-radius: 2rem;
-  color: inherit;
-  min-width: 3.2rem;
-  padding: 0.3rem 0.6rem;
-}
-
-@media (min-width: 1024px) {
-  .process__scenes {
-    gap: 0.34722vw;
-  }
-
-  .process__scene {
-    min-width: 2.31481vw;
-    padding: 0.17361vw 0.34722vw;
-  }
-}
-
-.process__scene.is-active {
-  background-color: var(--c-signal);
-  border-color: var(--c-signal);
-  color: var(--c-paper);
-}
-
-@media (hover: hover) {
-  .process__scene:not(.is-active):hover {
-    background-color: var(--c-ink);
-    color: var(--c-paper);
-  }
 }
 
 /* Lists */

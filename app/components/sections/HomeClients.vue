@@ -45,7 +45,7 @@ useScrollTrigger(
 
 <template>
   <section ref="sectionRef" class="home-clients gutters">
-    <p class="section-title p7 ttu fw440">/ CLIENTS + PARTNERS (DEMO)</p>
+    <p class="section-title p7 ttu fw440">/ CLIENTS + PARTNERS</p>
     <ul ref="listRef" class="home-clients__list h3 slash-light">
       <li v-for="(client, idx) in clients" :key="client" class="home-client">
         <template v-if="idx > 0">

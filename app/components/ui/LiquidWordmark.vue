@@ -430,6 +430,7 @@ uniform vec4 uAccent;
 uniform float uSpec;
 uniform float uShade;
 uniform float uEvaporate;
+uniform vec3 uLight;
 out vec4 outColor;
 
 float hash21(vec2 p) {
@@ -517,7 +518,7 @@ void main() {
   float s = 1.0 - clamp(-min(fs, f + 0.5) / uBevel, 0.0, 1.0);
   s = pow(s, 1.6);
   vec3 N = normalize(vec3(n2 * s, sqrt(max(0.0, 1.0 - s * s))));
-  vec3 L = normalize(vec3(-0.45, -0.7, 0.62));
+  vec3 L = normalize(uLight);
   float diff = clamp(dot(N, L), 0.0, 1.0);
   vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
   float spec = pow(max(dot(N, H), 0.0), 48.0);
@@ -545,6 +546,7 @@ const UNIFORMS = [
   'uSpec',
   'uShade',
   'uEvaporate',
+  'uLight',
 ]
 
 function compileShader(
@@ -731,6 +733,10 @@ const warpBuf = new Float32Array(MAX_TRAIL * 2)
 let rafId = 0
 let lastTs = 0
 let isVisible = true
+let lightX = -0.45
+let lightY = -0.7
+let targetLightX = -0.45
+let targetLightY = -0.7
 let resizeObserver: ResizeObserver | null = null
 let intersectionObserver: IntersectionObserver | null = null
 
@@ -796,6 +802,7 @@ const draw = () => {
   gl.uniform1f(u.uSpec ?? null, props.tone === 'light' ? 0.75 : 0.65)
   gl.uniform1f(u.uShade ?? null, props.tone === 'light' ? 0.0 : 0.25)
   gl.uniform1f(u.uEvaporate ?? null, Math.min(1, Math.max(0, props.evaporate)))
+  gl.uniform3f(u.uLight ?? null, lightX, lightY, 0.62)
   gl.bindBuffer(gl.ARRAY_BUFFER, g.buf)
   gl.drawArrays(gl.TRIANGLES, 0, 3)
 
@@ -880,6 +887,7 @@ const isSimActive = (): boolean => {
   if (props.autoplay) return true
   if (sim.mode === 'pointer') return true
   if (sim.mass > 0.002 || Math.abs(sim.massV) > 0.01) return true
+  if (Math.abs(targetLightX - lightX) > 0.005 || Math.abs(targetLightY - lightY) > 0.005) return true
   for (let i = 0; i < sim.n; i++) {
     if (Math.abs(sim.vx[i] ?? 0) > 0.25 || Math.abs(sim.vy[i] ?? 0) > 0.25) return true
   }
@@ -893,6 +901,9 @@ const tick = (ts: number) => {
   lastTs = ts
 
   if (layoutState && fieldState && glState) {
+    const ease = Math.min(1, dt * 8)
+    lightX += (targetLightX - lightX) * ease
+    lightY += (targetLightY - lightY) * ease
     stepSim(sim, dt, layoutState, fieldState, props.viscosity, props.trailLength, props.autoplay)
     draw()
   }
@@ -959,6 +970,10 @@ const onPointerMove = (e: PointerEvent) => {
   sim.mode = 'pointer'
   sim.tx = Math.min(maxX, Math.max(minX, pt[0]))
   sim.ty = Math.min(maxY, Math.max(minY, pt[1]))
+  const nx = Math.min(1, Math.max(-1, (pt[0] - lay.width / 2) / Math.max(1, lay.textWidth / 2)))
+  const ny = Math.min(1, Math.max(-1, (pt[1] - (lay.inkTop + lay.inkBottom) / 2) / Math.max(1, lay.fontSize * 0.5)))
+  targetLightX = -0.45 + nx * 0.55
+  targetLightY = -0.7 + ny * 0.45
   startLoop()
 }
 
@@ -980,6 +995,8 @@ const onPointerDown = (e: PointerEvent) => {
 
 const onPointerLeave = () => {
   isDragging = false
+  targetLightX = -0.45
+  targetLightY = -0.7
   const field = fieldState
   const lay = layoutState
   if (sim.mode !== 'pointer' || !field || !lay) return

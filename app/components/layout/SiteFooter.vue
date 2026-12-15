@@ -191,7 +191,11 @@ const onSubmitNewsletter = () => {
     <!-- Giant Footer CTA -->
     <div v-if="hasCta" class="footer__wrapper footer__wrapper--cta gutters">
       <NuxtLink to="/contact" class="footer-cta h1">
-        <span class="footer-cta__label">Let’s Talk</span>
+        <span class="footer-cta__label">
+          <span class="footer-cta__label-mask" data-label="Let’s Talk">
+            <span class="footer-cta__label-text">Let’s Talk</span>
+          </span>
+        </span>
         <span class="footer-cta__arrow-wrap" aria-hidden="true">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -432,6 +436,45 @@ const onSubmitNewsletter = () => {
   position: relative;
 }
 
+.footer-cta__label-mask {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0 0.06em;
+  position: relative;
+}
+
+.footer-cta__label-mask::before {
+  background-color: var(--c-signal);
+  bottom: 0.04em;
+  content: '';
+  height: 0.24em;
+  left: 0;
+  position: absolute;
+  right: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.65s var(--ease-expo-out);
+  z-index: 0;
+}
+
+.footer-cta__label-text {
+  display: inline-block;
+  position: relative;
+  transition: transform 0.65s var(--ease-expo-out);
+  z-index: 1;
+}
+
+.footer-cta__label-mask::after {
+  content: attr(data-label);
+  left: 0.06em;
+  position: absolute;
+  top: 0;
+  transform: translateY(108%);
+  transition: transform 0.65s var(--ease-expo-out);
+  white-space: nowrap;
+  z-index: 1;
+}
+
 .footer-cta__label::before {
   background-color: currentColor;
   bottom: -0.86806vw;
@@ -486,11 +529,25 @@ const onSubmitNewsletter = () => {
     transition-delay: 0s;
   }
 
+  .footer-cta:hover .footer-cta__label-mask::before {
+    transform: scaleX(1);
+    transition-delay: 0.08s;
+  }
+
+  .footer-cta:hover .footer-cta__label-text {
+    transform: translateY(-108%);
+  }
+
+  .footer-cta:hover .footer-cta__label-mask::after {
+    transform: translateY(0);
+  }
+
   .footer-cta:hover .footer-cta__svg--main {
     transform: translate(100%);
   }
 
   .footer-cta:hover .footer-cta__svg--clone {
+    color: var(--c-signal);
     transform: translateY(-50%);
     transition-delay: 0.15s;
     transition-duration: 0.8s;

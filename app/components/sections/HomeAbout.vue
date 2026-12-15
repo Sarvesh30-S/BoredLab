@@ -104,7 +104,6 @@ useScrollTrigger(
           <p class="home-about__quote h5 ttu">
             “WE’RE NOT HERE TO GENERATE MORE CONTENT. WE’RE HERE TO MAKE BETTER FILMS.”
           </p>
-          <p class="home-about__author p7 ttu fw440">– BOREDLABS | AI FILM STUDIO</p>
         </div>
       </div>
     </div>
