@@ -84,7 +84,7 @@ const buildParticles = () => {
 
   width = w
   height = h
-  dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+  dpr = Math.min(window.devicePixelRatio || 1, 1.25)
   canvas.width = Math.max(1, Math.round(w * dpr))
   canvas.height = Math.max(1, Math.round(h * dpr))
   canvas.style.width = `${w}px`
@@ -138,9 +138,9 @@ const buildParticles = () => {
     bottom: h / 2 + (baseline + desc - h / 2) * props.scaleY + pad,
   }
 
-  // Adaptive step targets ~12,000–16,000 fine micro-particles on desktop, ~5,000 on mobile
-  const step = Math.max(2, Math.round(fontSize / 92))
-  particleSize = Math.max(1.4, step * 0.92)
+  // Adaptive step targets ~6,500–8,000 fine micro-particles on desktop, ~3,000 on mobile
+  const step = Math.max(3, Math.round(fontSize / 72))
+  particleSize = Math.max(1.6, step * 0.92)
 
   const img = octx.getImageData(0, 0, w, h).data
   const next: Particle[] = []
@@ -180,6 +180,9 @@ const buildParticles = () => {
   }
 }
 
+const BUCKETS = 5
+const bucketIndices: number[][] = Array.from({ length: BUCKETS }, () => [])
+
 const draw = () => {
   const canvas = canvasRef.value
   if (!canvas || !width || !height) return
@@ -194,60 +197,71 @@ const draw = () => {
 
   const [br, bg, bb] = parseHex(props.color)
   const [ar, ag, ab] = parseHex(props.accentColor)
-  const baseFill = `rgb(${br}, ${bg}, ${bb})`
+  const size = particleSize * (1 - evap * 0.42)
+  const half = size * 0.5
 
-  const evapPow = Math.pow(evap, 1.25)
-  const baseAlpha = 1 - Math.max(0, (evap - 0.15) / 0.85)
-  const size = particleSize * (1 - evap * 0.45)
+  for (let b = 0; b < BUCKETS; b++) bucketIndices[b]!.length = 0
 
-  // Fast batch draw for resting / un-displaced particles when not evaporating
+  // Resting or hover-only state: batch into 5 color buckets (5 draw calls total)
   if (evap < 0.005) {
-    ctx.fillStyle = baseFill
-    ctx.beginPath()
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i]!
-      if (p.disp <= 0.05) {
-        ctx.rect(p.x - size * 0.5, p.y - size * 0.5, size, size)
-      }
+      const bi = p.disp <= 0.05 ? 0 : Math.min(BUCKETS - 1, 1 + Math.floor(Math.min(0.999, p.disp) * (BUCKETS - 1)))
+      bucketIndices[bi]!.push(i)
     }
-    ctx.fill()
 
-    // Draw displaced particles with #fec52d yellow tint proportional to displacement
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i]!
-      if (p.disp > 0.05) {
-        const t = Math.min(1, p.disp)
-        const r = Math.round(br + (ar - br) * t)
-        const g = Math.round(bg + (ag - bg) * t)
-        const b = Math.round(bb + (ab - bb) * t)
-        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`
-        ctx.fillRect(p.x - size * 0.5, p.y - size * 0.5, size * (1 + t * 0.25), size * (1 + t * 0.25))
+    for (let b = 0; b < BUCKETS; b++) {
+      const list = bucketIndices[b]!
+      if (!list.length) continue
+      const t = b === 0 ? 0 : b / (BUCKETS - 1)
+      const r = Math.round(br + (ar - br) * t)
+      const g = Math.round(bg + (ag - bg) * t)
+      const bl = Math.round(bb + (ab - bb) * t)
+      const s = size * (1 + t * 0.22)
+      const hs = s * 0.5
+      ctx.fillStyle = `rgb(${r}, ${g}, ${bl})`
+      ctx.beginPath()
+      for (let j = 0; j < list.length; j++) {
+        const p = particles[list[j]!]!
+        ctx.rect(p.x - hs, p.y - hs, s, s)
       }
+      ctx.fill()
     }
     return
   }
 
-  // Scroll evaporation: particles break apart and drift upward into thin air
+  // Scroll evaporation: bucket by progress into 5 batched path calls
   const maxLift = fontSize * 1.15
+  const baseAlpha = 1 - Math.max(0, (evap - 0.15) / 0.85)
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i]!
     const localEvap = Math.min(1, Math.max(0, (evap - p.seed * 0.22) / 0.78))
     if (localEvap >= 0.99) continue
+    const bi = Math.min(BUCKETS - 1, Math.floor(localEvap * BUCKETS))
+    bucketIndices[bi]!.push(i)
+  }
 
-    const lift = Math.pow(localEvap, 1.35) * maxLift * (0.55 + p.seed * 0.85)
-    const driftX = Math.sin(p.seed * 18.0 + localEvap * 4.5) * localEvap * fontSize * 0.22
-    const px = p.x + driftX
-    const py = p.y - lift
-
-    const t = Math.min(1, p.disp + localEvap * 0.45 * p.seed)
-    const r = Math.round(br + (ar - br) * t)
-    const g = Math.round(bg + (ag - bg) * t)
-    const b = Math.round(bb + (ab - bb) * t)
-
-    ctx.globalAlpha = Math.max(0, Math.min(1, (1 - localEvap) * baseAlpha))
-    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`
-    const s = size * (1 - localEvap * 0.4)
-    ctx.fillRect(px - s * 0.5, py - s * 0.5, s, s)
+  for (let b = 0; b < BUCKETS; b++) {
+    const list = bucketIndices[b]!
+    if (!list.length) continue
+    const tEvap = (b + 0.5) / BUCKETS
+    const tColor = Math.min(1, tEvap * 0.5)
+    const r = Math.round(br + (ar - br) * tColor)
+    const g = Math.round(bg + (ag - bg) * tColor)
+    const bl = Math.round(bb + (ab - bb) * tColor)
+    const s = size * (1 - tEvap * 0.35)
+    const hs = s * 0.5
+    ctx.globalAlpha = Math.max(0, Math.min(1, (1 - tEvap) * baseAlpha))
+    ctx.fillStyle = `rgb(${r}, ${g}, ${bl})`
+    ctx.beginPath()
+    for (let j = 0; j < list.length; j++) {
+      const p = particles[list[j]!]!
+      const localEvap = Math.min(1, Math.max(0, (evap - p.seed * 0.22) / 0.78))
+      const lift = Math.pow(localEvap, 1.35) * maxLift * (0.55 + p.seed * 0.85)
+      const driftX = Math.sin(p.seed * 18.0 + localEvap * 4.5) * localEvap * fontSize * 0.22
+      ctx.rect(p.x + driftX - hs, p.y - lift - hs, s, s)
+    }
+    ctx.fill()
   }
   ctx.globalAlpha = 1
 }

@@ -607,7 +607,7 @@ const COVER_H = 2.7
 const COVER_T = 0.04
 const BLOCK_R = 0.085 // right paper block thickness
 const BLOCK_L = 0.05 // left paper block thickness
-const PAGE_DZ = 0.0016
+const PAGE_DZ = 0.0042
 const FOV = 30
 
 let renderer: THREE.WebGLRenderer | null = null
@@ -800,7 +800,7 @@ onMounted(async () => {
 
   scene = new THREE.Scene()
 
-  const camera = new THREE.PerspectiveCamera(FOV, W / H, 0.05, 100)
+  const camera = new THREE.PerspectiveCamera(FOV, W / H, 0.25, 80)
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
 
   // Lighting: warm key from top-left, cool fill, ambient lift for the paper.
@@ -810,7 +810,7 @@ onMounted(async () => {
   key.castShadow = true
   // A tight frustum around the book and a soft filter, so the cover's shadow
   // falls on the pages with a smooth edge instead of a stair-stepped one.
-  const shadowRes = window.matchMedia('(max-width: 767px)').matches ? 1024 : 2048
+  const shadowRes = window.matchMedia('(max-width: 767px)').matches ? 512 : 1024
   key.shadow.mapSize.set(shadowRes, shadowRes)
   key.shadow.camera.left = -3.2
   key.shadow.camera.right = 3.2
@@ -1109,6 +1109,9 @@ onMounted(async () => {
         emissiveIntensity: 0,
         side: THREE.BackSide,
         toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
       reelMat = m
       backMat = m
@@ -1116,6 +1119,7 @@ onMounted(async () => {
       backMat = new THREE.MeshStandardMaterial({ map: backMap, roughness: 0.9, side: THREE.BackSide })
     }
     const back = new THREE.Mesh(geo, backMat)
+    if (i === REEL_PAGE) back.renderOrder = 10
     front.castShadow = true
     front.receiveShadow = true
     back.receiveShadow = true
@@ -1127,7 +1131,7 @@ onMounted(async () => {
       geo,
       base,
       zRight: BLOCK_R + 0.002 + (TOTAL_PAGES - 1 - i) * PAGE_DZ,
-      zLeft: BLOCK_L + 0.002 + i * PAGE_DZ,
+      zLeft: BLOCK_L + 0.002 + i * PAGE_DZ + (i === REEL_PAGE ? 0.008 : 0),
       last: -1,
     })
   }
@@ -1220,9 +1224,12 @@ onMounted(async () => {
 
 
     coverPivot.rotation.y = -Math.PI * o
-    leftBlock.visible = S.flips[0]! > 0.5
+    leftBlock.visible = S.flips[0]! > 0.5 && tr < 0.05
     spine.scale.z = Math.max(0.02, 1 - o)
-    for (let i = 0; i < TOTAL_PAGES; i++) shapePage(pages[i]!, S.flips[i]!)
+    for (let i = 0; i < TOTAL_PAGES; i++) {
+      pages[i]!.hinge.visible = i === REEL_PAGE || tr < 0.05
+      shapePage(pages[i]!, S.flips[i]!)
+    }
 
     // Camera: closed → open → final dive (no zoom-in/scale-out yo-yo on portrait phones).
     const closedD = fitDistance(COVER_W * 1.75, COVER_H * 1.38, aspect) * lerp(aspect >= 1 ? 1.35 : 1.15, 1, a)
@@ -1703,7 +1710,6 @@ onUnmounted(() => {
 }
 
 .book-intro__manga-piece {
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.75));
   inset: 0;
   opacity: 0;
   position: absolute;
@@ -1712,9 +1718,9 @@ onUnmounted(() => {
 
 .book-intro__manga-img {
   display: block;
-  filter: contrast(1.1) brightness(0.76);
   height: 100%;
   object-fit: cover;
+  opacity: 0.78;
   width: 100%;
 }
 
@@ -1747,30 +1753,15 @@ onUnmounted(() => {
   z-index: 2;
 }
 
-/* Moving film grain over the intro (cheap: one tiled noise image, stepped). */
+/* Subtle static film grain over the intro. */
 .book-intro__filmgrain {
-  animation: book-grain 0.5s steps(4) infinite;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  inset: -10%;
+  inset: 0;
   mix-blend-mode: overlay;
-  opacity: 0.12;
+  opacity: 0.1;
   pointer-events: none;
   position: absolute;
   z-index: 2;
-}
-
-@keyframes book-grain {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(-3%, 2%); }
-  50% { transform: translate(2%, -3%); }
-  75% { transform: translate(-2%, -1%); }
-  100% { transform: translate(0, 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .book-intro__filmgrain {
-    animation: none;
-  }
 }
 
 .book-intro__vignette--hidden {
