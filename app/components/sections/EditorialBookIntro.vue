@@ -1639,9 +1639,7 @@ onUnmounted(() => {
 
                     <span class="ed-label hud-scroll" aria-hidden="true">SCROLL TO EXPLORE &darr;</span>
 
-                    <span class="ed-label hud-time">
-                      {{ formatTime(currentTimeSec) }} / {{ formatTime(durationSec) }}
-                    </span>
+                    <span aria-hidden="true" />
                   </div>
                 </div>
               </div>
