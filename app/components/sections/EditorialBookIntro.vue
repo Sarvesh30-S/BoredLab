@@ -748,7 +748,7 @@ onMounted(async () => {
   setTheme('light')
   window.setTimeout(() => {
     heroBuffered.value = true
-  }, 3500)
+  }, 1500)
 
   const gsap = nuxtApp.$gsap as typeof gsapType | undefined
   const canvas = canvasRef.value

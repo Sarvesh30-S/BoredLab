@@ -56,6 +56,10 @@ const resolvedSrc = computed(() => {
 
 const onReady = () => {
   isLoaded.value = true
+  const el = videoRef.value
+  if (el && el.paused && (props.autoplay || (props.autoplayInView && isNearViewport.value)) && canAmbientPlay()) {
+    el.play().catch(() => {})
+  }
 }
 
 let observer: IntersectionObserver | null = null
