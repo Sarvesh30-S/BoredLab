@@ -29,6 +29,10 @@ const props = withDefaults(
   },
 )
 
+const route = useRoute()
+const heroBuffered = useState<boolean>('boredlab-hero-buffered', () => false)
+const canPreload = computed(() => route.path !== '/' || heroBuffered.value)
+
 const isLoaded = ref(false)
 const isNearViewport = ref(false)
 const videoRef = ref<HTMLVideoElement | null>(null)
@@ -101,7 +105,7 @@ onMounted(() => {
           }
         }
       },
-      { rootMargin: '800px 0px' },
+      { rootMargin: '250px 0px' },
     )
     preloadObserver.observe(el)
   }
@@ -168,7 +172,7 @@ onUnmounted(() => {
       playsinline
       disablepictureinpicture
       controlslist="nodownload noplaybackrate"
-      :preload="autoplay || isNearViewport ? 'auto' : 'metadata'"
+      :preload="autoplay || (isNearViewport && canPreload) ? 'auto' : (canPreload ? 'metadata' : 'none')"
       :style="{
         objectFit: fit,
         objectPosition: focalPoint,

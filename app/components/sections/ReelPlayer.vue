@@ -49,8 +49,8 @@ useScrollTrigger(
     :class="{ 'player-alt--open': isOpen }"
   >
     <div ref="stageRef" class="player-alt__stage">
-      <!-- Full showreel player layer underneath -->
-      <div class="player-alt__video">
+      <!-- Full showreel player layer underneath (mounted only when opened) -->
+      <div v-if="isOpen" class="player-alt__video">
         <MediaSlot
           slot-id="VID-REEL-FULL"
           :autoplay="isOpen"

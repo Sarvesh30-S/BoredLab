@@ -87,6 +87,7 @@ const { setTheme } = useHeaderTheme()
 const { start: startLenis, stop: stopLenis } = useLenis()
 const nuxtApp = useNuxtApp()
 const bookIntroPlayed = useState<boolean>('boredlab-book-intro-played', () => false)
+const heroBuffered = useState<boolean>('boredlab-hero-buffered', () => false)
 
 const STAGES = ['', 'COVER', 'PAGES', 'PRINT', 'FILM'] as const
 const stageIndex = ref(1)
@@ -138,6 +139,10 @@ const onLoadedMetadata = () => {
   const el = videoRef.value
   if (!el) return
   if (Number.isFinite(el.duration) && el.duration > 0) durationSec.value = el.duration
+}
+
+const onCanPlayThrough = () => {
+  heroBuffered.value = true
 }
 
 const playVideo = (fromStart = false) => {
@@ -741,6 +746,9 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 onMounted(async () => {
   if (!import.meta.client) return
   setTheme('light')
+  window.setTimeout(() => {
+    heroBuffered.value = true
+  }, 3500)
 
   const gsap = nuxtApp.$gsap as typeof gsapType | undefined
   const canvas = canvasRef.value
@@ -1594,6 +1602,7 @@ onUnmounted(() => {
                   preload="auto"
                   @timeupdate="onTimeUpdate"
                   @loadedmetadata="onLoadedMetadata"
+                  @canplaythrough="onCanPlayThrough"
                 />
 
                 <div class="hero-title-shade" aria-hidden="true" />
