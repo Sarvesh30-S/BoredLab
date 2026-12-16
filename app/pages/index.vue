@@ -4,7 +4,7 @@ useHead({
     {
       rel: 'preload',
       as: 'image',
-      href: '/media/intro/manga-bg-dense.webp',
+      href: '/media/video/vid-home-hero-poster.webp',
       fetchpriority: 'high',
     },
   ],
@@ -13,7 +13,7 @@ useHead({
 
 <template>
   <main class="route-index">
-    <EditorialBookIntro />
+    <HeroIntroSequence />
     <HomeIntro />
     <LazyHomeFeaturedWork :hydrate-on-visible="{ rootMargin: '1600px' }" />
     <LazyHomeAbout :hydrate-on-visible="{ rootMargin: '1600px' }" />

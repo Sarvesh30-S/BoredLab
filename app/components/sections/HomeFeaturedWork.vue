@@ -208,6 +208,7 @@ useScrollTrigger(
 .home-featured-work {
   overflow: clip;
   position: relative;
+  z-index: 3;
 }
 
 @media (min-width: 1024px) {

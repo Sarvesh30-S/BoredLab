@@ -106,8 +106,10 @@ const onHoverOut = (idx: number) => {
 
 <style scoped>
 .home-featured-news {
-  background-color: var(--c-paper);
+  background-color: transparent;
   padding-bottom: 17.8rem;
+  position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 1024px) {

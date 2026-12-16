@@ -52,6 +52,7 @@ useScrollTrigger(
 .home-intro {
   margin-top: -100vh;
   position: relative;
+  z-index: 2;
 }
 
 .home-intro__sheet {

@@ -115,10 +115,11 @@ useScrollTrigger(
 
 <style scoped>
 .player-alt {
-  background-color: var(--c-paper);
+  background-color: transparent;
   overflow: hidden;
   padding-top: 12rem;
   position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 1024px) {

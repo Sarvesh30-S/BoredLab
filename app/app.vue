@@ -7,6 +7,32 @@ const { scrollTo, getInstance } = useLenis()
 const { reducedMotion } = useReducedMotion()
 const nuxtApp = useNuxtApp()
 const reloadScrollY = useState<number | null>('reload:scroll-y', () => null)
+const heroBuffered = useState<boolean>('boredlab-hero-buffered', () => false)
+const showDotGrid = ref(false)
+let dotGridTimer = 0
+
+const scheduleDotGrid = () => {
+  if (!import.meta.client || showDotGrid.value) return
+  if (!isDone.value) return
+  if (isHome.value && !heroBuffered.value) return
+  window.clearTimeout(dotGridTimer)
+  dotGridTimer = window.setTimeout(() => {
+    const win = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(() => {
+        showDotGrid.value = true
+      }, { timeout: 1500 })
+    } else {
+      showDotGrid.value = true
+    }
+  }, 500)
+}
+
+watch([isDone, heroBuffered, isHome], scheduleDotGrid, { immediate: true })
+
+onUnmounted(() => {
+  window.clearTimeout(dotGridTimer)
+})
 
 watch(
   isDone,
@@ -38,6 +64,29 @@ watch(
 
 <template>
   <div>
+    <div class="paper-backdrop" aria-hidden="true" />
+    <div v-if="showDotGrid" class="dot-grid-backdrop" aria-hidden="true">
+      <LazyDotGrid
+        base-color="#d2d4db"
+        active-color="#fec52d"
+        shape="circle"
+        :dot-size="4"
+        :gap="22"
+        :proximity="140"
+        :strength="0.9"
+        :bounce="0.6"
+        :tension="0.35"
+        :return-duration="0.8"
+        :shock-radius="280"
+        :shock-strength="4"
+        :swell="0.8"
+        :stretch="0.5"
+        :glow="0.45"
+        :fade="0.15"
+        :opacity="0.85"
+        :intro="true"
+      />
+    </div>
     <SiteHeader />
     <Preloader :is-home="isHome" />
     <Scrollbar />
@@ -45,3 +94,20 @@ watch(
     <NuxtPage />
   </div>
 </template>
+
+<style scoped>
+.paper-backdrop {
+  background-color: var(--c-paper);
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: -1;
+}
+
+.dot-grid-backdrop {
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: 0;
+}
+</style>

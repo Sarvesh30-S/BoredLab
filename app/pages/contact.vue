@@ -193,7 +193,9 @@ const onScrollDown = () => {
 
 <style scoped>
 .route-contact {
-  background-color: var(--c-paper);
+  background-color: transparent;
+  position: relative;
+  z-index: 1;
 }
 
 .section-title {

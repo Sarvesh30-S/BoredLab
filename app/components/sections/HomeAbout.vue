@@ -112,9 +112,10 @@ useScrollTrigger(
 
 <style scoped>
 .home-about {
-  background-color: var(--c-paper);
+  background-color: transparent;
   overflow: hidden;
   position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 1024px) {
@@ -124,7 +125,7 @@ useScrollTrigger(
 }
 
 .home-about__header {
-  background-color: var(--c-paper);
+  background-color: transparent;
   padding-bottom: 15.8rem;
   padding-top: 0.8rem;
 }
@@ -149,7 +150,7 @@ useScrollTrigger(
 }
 
 .home-about__grid {
-  background-color: var(--c-paper);
+  background-color: transparent;
 }
 
 .home-about__figs {

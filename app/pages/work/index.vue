@@ -92,7 +92,9 @@ const onBackToTop = () => scrollTo(0, { duration: 1.2 })
 
 <style scoped>
 .route-work {
-  background-color: var(--c-paper);
+  background-color: transparent;
+  position: relative;
+  z-index: 1;
 }
 
 .work {

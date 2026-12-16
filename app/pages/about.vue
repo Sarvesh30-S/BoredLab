@@ -170,8 +170,10 @@ useScrollTrigger(
 
 <style scoped>
 .route-about {
-  background-color: var(--c-paper);
+  background-color: transparent;
   overflow-x: clip;
+  position: relative;
+  z-index: 1;
 }
 
 .section-title {

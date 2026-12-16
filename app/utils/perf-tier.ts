@@ -65,24 +65,32 @@ function readGpu(): string {
     const cached = sessionStorage.getItem(GPU_KEY)
     if (cached !== null) return cached
   } catch {}
-  let name = ''
-  try {
-    const canvas = document.createElement('canvas')
-    const gl = (canvas.getContext('webgl2') || canvas.getContext('webgl')) as WebGLRenderingContext | null
-    if (!gl) {
-      name = 'no-webgl'
-    } else {
-      const ext = gl.getExtension('WEBGL_debug_renderer_info')
-      name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '')
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
+  // Defer WebGL context probe until after first paint so plugin boot stays 0ms.
+  if (typeof window !== 'undefined') {
+    const schedule = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
+    const probe = () => {
+      let name = ''
+      try {
+        const canvas = document.createElement('canvas')
+        const gl = (canvas.getContext('webgl2') || canvas.getContext('webgl')) as WebGLRenderingContext | null
+        if (!gl) {
+          name = 'no-webgl'
+        } else {
+          const ext = gl.getExtension('WEBGL_debug_renderer_info')
+          name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '')
+          gl.getExtension('WEBGL_lose_context')?.loseContext()
+        }
+      } catch {
+        name = ''
+      }
+      try {
+        sessionStorage.setItem(GPU_KEY, name)
+      } catch {}
     }
-  } catch {
-    name = ''
+    if (typeof schedule === 'function') schedule(probe, { timeout: 3000 })
+    else window.setTimeout(probe, 1500)
   }
-  try {
-    sessionStorage.setItem(GPU_KEY, name)
-  } catch {}
-  return name
+  return ''
 }
 
 function readOverride(): PerfTier | null {
