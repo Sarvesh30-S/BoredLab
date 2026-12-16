@@ -53,6 +53,11 @@ export default defineNuxtConfig({
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        {
+          name: 'description',
+          content:
+            'The Bored Lab is an experimental AI film studio crafting directed brand films, motion design, and visual storytelling.',
+        },
       ],
       link: [
         { rel: 'preconnect', href: 'https://github.com' },

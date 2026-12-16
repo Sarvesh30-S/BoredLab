@@ -841,7 +841,7 @@ const onSubmitNewsletter = () => {
   background-color: transparent;
   border: none;
   color: currentColor;
-  padding-right: 3rem;
+  padding-right: 4.8rem;
   width: 100%;
 }
 
@@ -869,8 +869,13 @@ const onSubmitNewsletter = () => {
 }
 
 .newsletter__btn {
+  align-items: center;
   color: currentColor;
   display: flex;
+  justify-content: flex-end;
+  min-height: 4.4rem;
+  min-width: 4.4rem;
+  padding: 1.1rem 0 1.1rem 1.9rem;
   position: absolute;
   right: 0;
   top: 50%;
@@ -973,8 +978,9 @@ const onSubmitNewsletter = () => {
 }
 
 .footer-credits__copy strong {
-  color: var(--c-signal);
-  font-weight: 470;
+  border-bottom: 0.2rem solid var(--c-signal);
+  color: var(--c-ink);
+  font-weight: 600;
 }
 
 .footer-credits__btn {

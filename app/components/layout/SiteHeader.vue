@@ -70,20 +70,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Monkey — Home" @click="onHomeClick($event)">
         <!-- Cream logo over dark sections, black logo over light ones. -->
         <img
-          src="/media/brand/tbm-logo-paper.png"
+          src="/media/brand/tbm-logo-paper.webp"
           alt="The Bored Monkey — Creations & Connections"
           class="header-logo__img header-logo__img--paper"
-          width="1299"
-          height="228"
+          width="480"
+          height="84"
           decoding="async"
         />
         <img
-          src="/media/brand/tbm-logo-ink.png"
+          src="/media/brand/tbm-logo-ink.webp"
           alt=""
           aria-hidden="true"
           class="header-logo__img header-logo__img--ink"
-          width="1299"
-          height="228"
+          width="480"
+          height="84"
+          loading="lazy"
           decoding="async"
         />
       </NuxtLink>

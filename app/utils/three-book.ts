@@ -1,0 +1,32 @@
+export {
+  AmbientLight,
+  BackSide,
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  Group,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  MeshPhongMaterial,
+  NoToneMapping,
+  Object3D,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  ShadowMaterial,
+  SRGBColorSpace,
+  WebGLRenderer,
+} from 'three'
+
+export type {
+  BufferAttribute,
+  Material,
+  Matrix4,
+  Texture,
+} from 'three'

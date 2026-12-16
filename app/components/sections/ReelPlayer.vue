@@ -65,8 +65,8 @@ useScrollTrigger(
       <figure class="player-alt__fig bg-loading">
         <MediaSlot
           slot-id="VID-REEL-PREVIEW"
-          :autoplay="!isOpen"
-          :autoplay-in-view="true"
+          :autoplay="false"
+          :autoplay-in-view="!isOpen"
           :loop="true"
           :muted="true"
         />

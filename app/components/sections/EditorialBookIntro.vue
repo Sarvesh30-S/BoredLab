@@ -14,9 +14,10 @@
  * camera, so it rotates and zooms with the book and lands exactly full-screen:
  * no swap, no jump.
  */
-import * as THREE from 'three'
+import type * as THREEType from '~/utils/three-book'
 import type gsapType from 'gsap'
-import ParticleWordmark from '~/components/ui/ParticleWordmark.vue'
+
+const ParticleWordmark = defineAsyncComponent(() => import('~/components/ui/ParticleWordmark.vue'))
 
 const sectionRef = ref<HTMLElement | null>(null)
 const stickyRef = ref<HTMLElement | null>(null)
@@ -30,10 +31,18 @@ const hudRef = ref<HTMLElement | null>(null)
 const vignetteRef = ref<HTMLElement | null>(null)
 const grainRef = ref<HTMLElement | null>(null)
 const mangaBgRef = ref<HTMLElement | null>(null)
+const mangaBaseImgRef = ref<HTMLImageElement | null>(null)
 const mangaPieceRefs = ref<HTMLElement[]>([])
 const titleRef = ref<HTMLElement | null>(null)
 
-const mangaBgSrc = '/media/intro/manga-bg-dense.jpg'
+const mangaBgSrc = '/media/intro/manga-bg-dense.webp'
+const mangaBgMobileSrc = '/media/intro/manga-bg-dense-mobile.webp'
+const heroPosterSrc = '/media/video/vid-home-hero-poster.webp'
+const isMobileViewport = ref(false)
+const heroVideoPreload = ref<'none' | 'metadata' | 'auto'>('none')
+const heroVideoSrc = computed(() =>
+  isMobileViewport.value ? '/media/video/vid-home-hero-mobile.mp4' : '/media/video/vid-home-hero.mp4',
+)
 
 // 6 interlocking jagged torn-paper shards that share exact tear boundaries (+0.4% overlap)
 // so when they fly in and attach, they lock into one seamless continuous manga page.
@@ -176,10 +185,10 @@ let grainTile: HTMLCanvasElement | null = null
 const getGrain = () => {
   if (grainTile) return grainTile
   const c = document.createElement('canvas')
-  c.width = c.height = 160
+  c.width = c.height = 128
   const g = c.getContext('2d')!
-  const img = g.createImageData(160, 160)
-  for (let i = 0; i < 160 * 160; i++) {
+  const img = g.createImageData(128, 128)
+  for (let i = 0; i < 128 * 128; i++) {
     const v = Math.random() * 255
     img.data[i * 4] = v
     img.data[i * 4 + 1] = v
@@ -191,14 +200,25 @@ const getGrain = () => {
   return c
 }
 
+const paperBases = new Map<string, HTMLCanvasElement>()
 const fillPaper = (ctx: Ctx, w: number, h: number, color = PAPER) => {
-  ctx.fillStyle = color
-  ctx.fillRect(0, 0, w, h)
-  const pattern = ctx.createPattern(getGrain(), 'repeat')
-  if (pattern) {
-    ctx.fillStyle = pattern
-    ctx.fillRect(0, 0, w, h)
+  const key = `${w}x${h}:${color}`
+  let base = paperBases.get(key)
+  if (!base) {
+    base = document.createElement('canvas')
+    base.width = w
+    base.height = h
+    const bctx = base.getContext('2d')!
+    bctx.fillStyle = color
+    bctx.fillRect(0, 0, w, h)
+    const pattern = bctx.createPattern(getGrain(), 'repeat')
+    if (pattern) {
+      bctx.fillStyle = pattern
+      bctx.fillRect(0, 0, w, h)
+    }
+    paperBases.set(key, base)
   }
+  ctx.drawImage(base, 0, 0)
 }
 
 /* Soft shading where the page curves into the spine. */
@@ -464,7 +484,7 @@ const REEL_PAGE = PAGE_COUNT
 const PRINT_SPAN = 1.96
 const PRINT_H = 2.6
 
-const PRINT_LOGO_SRC = '/media/brand/tbm-logo-ink.png'
+const PRINT_LOGO_SRC = '/media/brand/tbm-logo-ink.webp'
 let printLogo: HTMLImageElement | null = null
 const loadPrintLogo = () =>
   new Promise<void>((resolve) => {
@@ -615,8 +635,8 @@ const BLOCK_L = 0.05 // left paper block thickness
 const PAGE_DZ = 0.0042
 const FOV = 30
 
-let renderer: THREE.WebGLRenderer | null = null
-let scene: THREE.Scene | null = null
+let renderer: THREEType.WebGLRenderer | null = null
+let scene: THREEType.Scene | null = null
 let rafId = 0
 let introTl: gsap.core.Timeline | null = null
 let finished = false
@@ -641,11 +661,11 @@ const disposeScene = () => {
   if (rafId) window.cancelAnimationFrame(rafId)
   rafId = 0
   scene?.traverse((obj) => {
-    const mesh = obj as THREE.Mesh
+    const mesh = obj as THREEType.Mesh
     if (mesh.geometry) mesh.geometry.dispose()
     const mats = mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : []
     for (const m of mats) {
-      const map = (m as THREE.MeshStandardMaterial).map
+      const map = (m as THREEType.MeshLambertMaterial).map
       map?.dispose()
       m.dispose()
     }
@@ -653,6 +673,8 @@ const disposeScene = () => {
   scene = null
   renderer?.dispose()
   renderer = null
+  paperBases.clear()
+  printBases.clear()
 }
 
 /* Final state: plain DOM, no 3D transforms. */
@@ -671,6 +693,8 @@ const showSpreadStatic = () => {
 /* Once the title has settled, the hero video fades up behind it and plays. */
 let revealTimer = 0
 const revealHeroVideo = (delay = 0) => {
+  heroVideoPreload.value = 'auto'
+  heroBuffered.value = true
   window.clearTimeout(revealTimer)
   revealTimer = window.setTimeout(() => {
     // When the video was already started (hidden) during the turn, don't
@@ -684,6 +708,7 @@ const revealHeroVideo = (delay = 0) => {
  * so its first frames are ready and starting it costs nothing at the reveal. */
 let videoWarm = false
 const warmHeroVideo = () => {
+  heroVideoPreload.value = 'auto'
   const el = videoRef.value
   if (!el || videoWarm) return
   videoWarm = true
@@ -732,11 +757,11 @@ const skipIntro = () => {
 
 /* CSS matrices matching three's CSS3DRenderer conventions. */
 const eps = (v: number) => (Math.abs(v) < 1e-10 ? 0 : v)
-const cameraCss = (m: THREE.Matrix4) => {
+const cameraCss = (m: THREEType.Matrix4) => {
   const e = m.elements
   return `matrix3d(${eps(e[0]!)},${eps(-e[1]!)},${eps(e[2]!)},${eps(e[3]!)},${eps(e[4]!)},${eps(-e[5]!)},${eps(e[6]!)},${eps(e[7]!)},${eps(e[8]!)},${eps(-e[9]!)},${eps(e[10]!)},${eps(e[11]!)},${eps(e[12]!)},${eps(-e[13]!)},${eps(e[14]!)},${eps(e[15]!)})`
 }
-const objectCss = (m: THREE.Matrix4) => {
+const objectCss = (m: THREEType.Matrix4) => {
   const e = m.elements
   return `matrix3d(${eps(e[0]!)},${eps(e[1]!)},${eps(e[2]!)},${eps(e[3]!)},${eps(-e[4]!)},${eps(-e[5]!)},${eps(-e[6]!)},${eps(-e[7]!)},${eps(e[8]!)},${eps(e[9]!)},${eps(e[10]!)},${eps(e[11]!)},${eps(e[12]!)},${eps(e[13]!)},${eps(e[14]!)},${eps(e[15]!)})`
 }
@@ -746,9 +771,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 onMounted(async () => {
   if (!import.meta.client) return
   setTheme('light')
-  window.setTimeout(() => {
-    heroBuffered.value = true
-  }, 1500)
+  isMobileViewport.value = window.innerWidth < 1024
 
   const gsap = nuxtApp.$gsap as typeof gsapType | undefined
   const canvas = canvasRef.value
@@ -763,48 +786,213 @@ onMounted(async () => {
   }
   bookIntroPlayed.value = true
 
+  // Apply tiny pre-rendered canvas grain tile via CSS var to avoid SVG feTurbulence filter cost
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
-    renderer.setClearColor(0x000000, 0)
+    sticky.style.setProperty('--intro-grain-url', `url(${getGrain().toDataURL()})`)
   } catch {
-    finished = true
-    showSpreadStatic()
-    revealHeroVideo()
-    return
+    // ignore canvas taint/error
   }
 
   isIntroPlaying.value = true
   lockScroll()
-  // Lenis may be (re)started by the preloader after this component mounts.
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') return skipIntro()
+    // The page is held still while the intro plays.
+    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) e.preventDefault()
+  }
+  const onWheel = (e: WheelEvent) => e.preventDefault()
+  const onTouchStart = () => {}
+  const onTouchMove = (e: TouchEvent) => e.preventDefault()
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('wheel', onWheel, { passive: false })
+  window.addEventListener('touchstart', onTouchStart, { passive: true })
+  window.addEventListener('touchmove', onTouchMove, { passive: false })
+
+  // Choreography state (shared between GSAP timeline and async Three.js scene)
+  const S = {
+    appear: 0,
+    open: 0,
+    push: 0,
+    turn: 0,
+    dom: 0,
+    flips: new Array<number>(TOTAL_PAGES).fill(0),
+  }
+
+  let applyScene: (() => void) | null = null
+  let sceneReady = false
+  let waitingForScene = false
+  let removeSceneResize: (() => void) | null = null
+
+  removeListeners = () => {
+    removeSceneResize?.()
+    removeSceneResize = null
+    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('wheel', onWheel)
+    window.removeEventListener('touchstart', onTouchStart)
+    window.removeEventListener('touchmove', onTouchMove)
+  }
+
+  // ── Timeline (starts immediately so torn-manga pieces paint on frame 1) ──
+  const tl = gsap.timeline({
+    paused: true,
+    onUpdate: () => {
+      applyScene?.()
+    },
+    onComplete: finishIntro,
+  })
+  // Play at 1.35x so the torn-paper attach (~1.1s) and book sequence (~3.9s) are both clearly visible.
+  tl.timeScale(1.35)
+  introTl = tl
+
+  // 00 · torn manga pieces fly in and attach together first
+  for (let i = 0; i < MANGA_PIECES.length; i++) {
+    const pieceEl = mangaPieceRefs.value[i]
+    const spec = MANGA_PIECES[i]
+    if (!pieceEl || !spec) continue
+    tl.fromTo(
+      pieceEl,
+      {
+        x: spec.fromX,
+        y: spec.fromY,
+        rotation: spec.fromRot,
+        opacity: 0,
+        scale: 1.1,
+      },
+      {
+        x: 0,
+        y: 0,
+        rotation: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.85,
+        ease: 'power3.out',
+      },
+      i * 0.14,
+    )
+  }
+
+  // 01 · once the background is connected, the closed book rises onto it
+  const bookAt = 1.45
+  tl.call(() => {
+    if (!sceneReady && !finished && !skipping) {
+      waitingForScene = true
+      tl.pause()
+    }
+  }, undefined, bookAt - 0.02)
+  tl.to(S, { appear: 1, duration: 0.85, ease: 'power3.out' }, bookAt)
+
+  // The cover swings open while the book is still rising (no waiting on the
+  // closed book)…
+  tl.call(() => { stageIndex.value = 2 }, undefined, bookAt + 0.45)
+  tl.to(S, { open: 1, duration: 0.85, ease: 'power3.inOut' }, bookAt + 0.45)
+
+  // …and the pages start to riffle as the cover settles.
+  const pagesAt = bookAt + 1.2
+  const flipStart = pagesAt
+  for (let i = 0; i < PAGE_COUNT; i++) {
+    const n = i / (PAGE_COUNT - 1)
+    // A quick thumb-riffle: pages snap over one after another.
+    const at = flipStart + 0.95 * Math.pow(n, 1.2)
+    tl.to(S.flips, { [i]: 1, duration: i === PAGE_COUNT - 1 ? 0.65 : 0.5, ease: 'power2.inOut' }, at)
+  }
+  const flipsEnd = flipStart + 0.95 + 0.65
+
+  tl.call(() => { stageIndex.value = 3 }, undefined, flipsEnd - 0.35)
+  // (Phones only: pull back to fit the whole logo before the last page lands.)
+  tl.to(S, { push: 1, duration: 1.15, ease: 'sine.inOut' }, flipsEnd - 1.0)
+
+  // 04 · the book turns and dives in to the full-screen video
+  // The printed page turns over: its back holds the hero video.
+  // A brief beat to take in the logo, then the page turns.
+  const reelAt = flipsEnd + 0.55
+  tl.call(() => { stageIndex.value = 4 }, undefined, reelAt)
+  tl.to(S.flips, { [REEL_PAGE]: 1, duration: 0.6, ease: 'power2.inOut' }, reelAt)
+
+  // The book turns and zooms into the video page; the real video takes over.
+  const turnAt = reelAt + 0.62
+  tl.call(warmHeroVideo, undefined, turnAt)
+  tl.to(S, { turn: 1, duration: 1.65, ease: 'power3.inOut' }, turnAt)
+  // Hand over once the camera is completely still: page and heading match,
+  // so a short dissolve is invisible.
+  tl.to(S, { dom: 1, duration: 0.2, ease: 'none' }, turnAt + 1.7)
+
+  // Start the torn-manga attach animation immediately on the next frame
   requestAnimationFrame(() => {
-    if (!finished) lockScroll()
+    if (!finished && !skipping) {
+      lockScroll()
+      tl.play()
+    }
   })
 
-  // Canvas text needs the real font before we print with it.
-  try {
-    await Promise.race([
+  // ── Async Three.js setup (deferred past initial LCP paint & chunked across frames) ──
+  const yieldFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  await new Promise<void>((resolve) => {
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    }
+    const baseImg = mangaBaseImgRef.value
+    if (baseImg && !baseImg.complete) {
+      baseImg.addEventListener('load', done, { once: true })
+      baseImg.addEventListener('error', done, { once: true })
+      setTimeout(done, 450)
+    } else {
+      setTimeout(done, 250)
+    }
+  })
+  if (finished || skipping) return
+
+  const [THREE] = await Promise.all([
+    import('~/utils/three-book'),
+    Promise.race([
       Promise.all([
         document.fonts.load(`900 200px "Inter Variable"`),
         document.fonts.load(`700 40px "Inter Variable"`),
         loadPrintLogo(),
       ]),
       new Promise((resolve) => setTimeout(resolve, 1200)),
-    ])
-  } catch {
-    // fall back to system font
-  }
-  if (finished || !renderer) return
+    ]).catch(() => {}),
+  ])
+  if (finished || skipping) return
+  await yieldFrame()
+  if (finished || skipping) return
 
   const isSmall = window.matchMedia('(max-width: 767px)').matches
+
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !isSmall,
+      alpha: true,
+      stencil: false,
+      powerPreference: 'high-performance',
+    })
+    renderer.setClearColor(0x000000, 0)
+  } catch {
+    finished = true
+    tl.kill()
+    introTl = null
+    showSpreadStatic()
+    revealHeroVideo()
+    unlockScroll()
+    return
+  }
+  await yieldFrame()
+  if (finished || skipping) return
+
   let W = sticky.clientWidth
   let H = sticky.clientHeight
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25))
+  renderer.setPixelRatio(isSmall ? 0.85 : Math.min(window.devicePixelRatio || 1, 1.25))
   renderer.setSize(W, H, false)
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.toneMapping = THREE.NeutralToneMapping
-  renderer.toneMappingExposure = 0
+  renderer.shadowMap.enabled = !isSmall
+  if (!isSmall) {
+    renderer.shadowMap.type = THREE.PCFShadowMap
+  }
+  renderer.toneMapping = THREE.NoToneMapping
 
   scene = new THREE.Scene()
 
@@ -812,34 +1000,54 @@ onMounted(async () => {
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
 
   // Lighting: warm key from top-left, cool fill, ambient lift for the paper.
-  scene.add(new THREE.AmbientLight(0xffffff, 1.05))
-  const key = new THREE.DirectionalLight(0xfff1e0, 1.6)
+  const ambient = new THREE.AmbientLight(0xffffff, 0.95)
+  scene.add(ambient)
+  const key = new THREE.DirectionalLight(0xfff1e0, 1.4)
   key.position.set(-2.8, 3.6, 6)
-  key.castShadow = true
-  // A tight frustum around the book and a soft filter, so the cover's shadow
-  // falls on the pages with a smooth edge instead of a stair-stepped one.
-  const shadowRes = window.matchMedia('(max-width: 767px)').matches ? 512 : 1024
-  key.shadow.mapSize.set(shadowRes, shadowRes)
-  key.shadow.camera.left = -3.2
-  key.shadow.camera.right = 3.2
-  key.shadow.camera.top = 3.2
-  key.shadow.camera.bottom = -3.2
-  key.shadow.radius = 4
-  key.shadow.blurSamples = 12
-  key.shadow.bias = -0.0004
-  key.shadow.normalBias = 0.02
+  if (!isSmall) {
+    key.castShadow = true
+    key.shadow.mapSize.set(384, 384)
+    key.shadow.camera.left = -3.2
+    key.shadow.camera.right = 3.2
+    key.shadow.camera.top = 3.2
+    key.shadow.camera.bottom = -3.2
+    key.shadow.radius = 2
+    key.shadow.bias = -0.0004
+    key.shadow.normalBias = 0.02
+  }
   scene.add(key)
   const fill = new THREE.DirectionalLight(0xdbe4f5, 0.35)
   fill.position.set(4, -2, 4)
   scene.add(fill)
 
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.55 }))
-  table.position.z = -COVER_T - 0.002
-  table.receiveShadow = true
-  scene.add(table)
+  let table: THREEType.Mesh | null = null
+  if (!isSmall) {
+    table = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.5 }))
+    table.position.z = -COVER_T - 0.002
+    table.receiveShadow = true
+    scene.add(table)
+  } else {
+    // Lightweight baked radial shadow under the book on mobile (avoids second shadow render pass)
+    const shCanvas = document.createElement('canvas')
+    shCanvas.width = shCanvas.height = 128
+    const sctx = shCanvas.getContext('2d')!
+    const grad = sctx.createRadialGradient(64, 64, 12, 64, 64, 62)
+    grad.addColorStop(0, 'rgba(0,0,0,0.48)')
+    grad.addColorStop(0.65, 'rgba(0,0,0,0.18)')
+    grad.addColorStop(1, 'rgba(0,0,0,0)')
+    sctx.fillStyle = grad
+    sctx.fillRect(0, 0, 128, 128)
+    const shTex = new THREE.CanvasTexture(shCanvas)
+    const shPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.8, 4.8),
+      new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }),
+    )
+    shPlane.position.set(0.3, -0.05, -COVER_T - 0.002)
+    scene.add(shPlane)
+  }
 
   // Textures
-  const flipRes = isSmall ? [384, 512] : [576, 768]
+  const flipRes = isSmall ? [256, 340] : [512, 682]
   const makeTex = (draw: Design, w: number, h: number, mirror = false) => {
     const c = document.createElement('canvas')
     c.width = w
@@ -847,7 +1055,7 @@ onMounted(async () => {
     draw(c.getContext('2d')!, w, h, w / 100)
     const tex = new THREE.CanvasTexture(c)
     tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = 4
+    tex.anisotropy = isSmall ? 1 : 4
     if (mirror) {
       tex.repeat.x = -1
       tex.offset.x = 1
@@ -856,25 +1064,30 @@ onMounted(async () => {
   }
 
   // The final spread: the logo already printed across both pages.
-  const printRes = isSmall ? [720, 960] : [1024, 1365]
+  const printRes = isSmall ? [384, 512] : [960, 1280]
   const paintPrint = (side: Side) => {
     const c = Object.assign(document.createElement('canvas'), { width: printRes[0], height: printRes[1] })
     drawPrintPage(c.getContext('2d')!, c.width, c.height, side)
     const tex = new THREE.CanvasTexture(c)
     tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = 4
+    tex.anisotropy = isSmall ? 1 : 4
     if (side === 'left') {
       tex.repeat.x = -1
       tex.offset.x = 1
     }
     return tex
   }
-  const printTex = { left: paintPrint('left'), right: paintPrint('right') }
+  const printLeft = paintPrint('left')
+  await yieldFrame()
+  if (finished || skipping || !renderer || !scene) return
+  const printTex = { left: printLeft, right: paintPrint('right') }
+  await yieldFrame()
+  if (finished || skipping || !renderer || !scene) return
 
-  // Materials
+  // Materials (MeshPhongMaterial for hardcover satin sheen, MeshLambertMaterial for matte paper pages)
   const RED_BOARD = new THREE.Color('#e0a816')
   const NIGHT = new THREE.Color('#0b0b0b')
-  const redBoard = new THREE.MeshStandardMaterial({ color: RED_BOARD.clone(), roughness: 0.62, metalness: 0.03 })
+  const redBoard = new THREE.MeshPhongMaterial({ color: RED_BOARD.clone(), shininess: 28, specular: 0x3a2c0c })
   const edgeCanvas = document.createElement('canvas')
   edgeCanvas.width = 8
   edgeCanvas.height = 128
@@ -887,8 +1100,8 @@ onMounted(async () => {
   }
   const edgeTex = new THREE.CanvasTexture(edgeCanvas)
   edgeTex.colorSpace = THREE.SRGBColorSpace
-  const paperEdge = new THREE.MeshStandardMaterial({ map: edgeTex, roughness: 0.95 })
-  const paperTop = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.92 })
+  const paperEdge = new THREE.MeshLambertMaterial({ map: edgeTex })
+  const paperTop = new THREE.MeshLambertMaterial({ color: PAPER })
   const blockMats = [paperEdge, paperEdge, paperEdge, paperEdge, paperTop, paperTop]
 
   // Book: spine runs along local Y at x = 0, pages face +Z.
@@ -898,20 +1111,19 @@ onMounted(async () => {
   const backBoard = new THREE.Mesh(new THREE.BoxGeometry(COVER_W, COVER_H, COVER_T), redBoard)
   backBoard.position.set(COVER_W / 2, 0, -COVER_T / 2)
   backBoard.castShadow = true
-  backBoard.receiveShadow = true
+  backBoard.receiveShadow = false
   book.add(backBoard)
 
   const rightBlock = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, BLOCK_R), blockMats)
   rightBlock.position.set(PAGE_W / 2 + 0.01, 0, BLOCK_R / 2)
-  rightBlock.castShadow = true
+  rightBlock.castShadow = false
   rightBlock.receiveShadow = true
   book.add(rightBlock)
 
   const rightBase = new THREE.Mesh(
     new THREE.PlaneGeometry(PAGE_W, PAGE_H),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       map: makeTex(designNowPlaying, flipRes[0]!, flipRes[1]!),
-      roughness: 0.9,
     }),
   )
   rightBase.position.set(PAGE_W / 2 + 0.01, 0, BLOCK_R + 0.0008)
@@ -931,13 +1143,14 @@ onMounted(async () => {
   const coverPivot = new THREE.Group()
   coverPivot.position.set(0, 0, closedTop / 2)
   book.add(coverPivot)
-  const endpaperMat = new THREE.MeshStandardMaterial({ map: makeTex(designEndpaper, 512, 680, true), roughness: 0.8 })
+  const endpaperMat = new THREE.MeshLambertMaterial({ map: makeTex(designEndpaper, isSmall ? 256 : 512, isSmall ? 340 : 680, true) })
+  const coverRes = isSmall ? [384, 512] : [768, 1020]
   const coverMesh = new THREE.Mesh(new THREE.BoxGeometry(COVER_W, COVER_H, COVER_T), [
     redBoard,
     redBoard,
     redBoard,
     redBoard,
-    new THREE.MeshStandardMaterial({ map: makeTex(designCover, 1024, 1360), roughness: 0.55, metalness: 0.04 }),
+    new THREE.MeshPhongMaterial({ map: makeTex(designCover, coverRes[0]!, coverRes[1]!), shininess: 32, specular: 0x3a2c0c }),
     endpaperMat,
   ])
   coverMesh.position.set(COVER_W / 2, 0, closedTop / 2 + COVER_T / 2)
@@ -948,23 +1161,21 @@ onMounted(async () => {
   spine.position.set(-0.015, 0, closedTop / 2)
   book.add(spine)
 
+  await yieldFrame()
+  if (finished || skipping || !renderer || !scene) return
+
   // Back of the last page. Sized from the screen at draw time so the text is
   // at least as sharp as the real heading when the camera lands on it.
   const reelCanvas = document.createElement('canvas')
   const reelTex = new THREE.CanvasTexture(reelCanvas)
   reelTex.colorSpace = THREE.SRGBColorSpace
-  reelTex.generateMipmaps = true
-  reelTex.minFilter = THREE.LinearMipmapLinearFilter
+  reelTex.generateMipmaps = !isSmall
+  reelTex.minFilter = isSmall ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter
   reelTex.magFilter = THREE.LinearFilter
-  reelTex.anisotropy = Math.min(8, renderer!.capabilities.getMaxAnisotropy())
+  reelTex.anisotropy = Math.min(isSmall ? 2 : 8, renderer.capabilities.getMaxAnisotropy())
   reelTex.repeat.x = -1
   reelTex.offset.x = 1
-  /* The back of the last page: BOREDLAB in cream on black, drawn a
-   * quarter-turn round so it stands upright once the book has turned.
-   * Nothing is guessed: a hidden copy of the real heading is laid out at full
-   * screen size and measured, and the page text is drawn from those numbers.
-   * When the camera lands, page and heading line up to the pixel. */
-  const PAGE_SPAN = PAGE_W + 0.01 // the page mesh runs 0 → PAGE_W + 0.01
+  const PAGE_SPAN = PAGE_W + 0.01
   let reelKey = ''
   const measureTitle = () => {
     const src = titleRef.value
@@ -982,7 +1193,7 @@ onMounted(async () => {
     })
     const h1 = src.cloneNode(true) as HTMLElement
     h1.removeAttribute('style')
-    h1.style.transform = 'translate(-50%, -50%)' // scaleY applied by hand below
+    h1.style.transform = 'translate(-50%, -50%)'
     box.appendChild(h1)
     document.body.appendChild(box)
     const cs = getComputedStyle(h1)
@@ -1021,15 +1232,17 @@ onMounted(async () => {
     return out
   }
 
+  let fontsLoadedAtDraw = false
   const drawReelPage = (V: number) => {
     const key = `${W}x${H}`
     if (key === reelKey) return
     reelKey = key
+    fontsLoadedAtDraw = document.fonts?.status === 'loaded'
     const m = measureTitle()
-    // Canvas: at least one texel per device pixel at the landing.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, isSmall ? 1.15 : 1.75)
     const pxPerWorld = (H / V) * dpr
-    const cw = Math.min(renderer!.capabilities.maxTextureSize, 2048, Math.ceil(PAGE_SPAN * pxPerWorld))
+    const maxReelW = isSmall ? 768 : 1280
+    const cw = Math.min(renderer!.capabilities.maxTextureSize, maxReelW, Math.ceil(PAGE_SPAN * pxPerWorld))
     const ch = Math.round((cw * PAGE_H) / PAGE_SPAN)
     if (reelCanvas.width !== cw || reelCanvas.height !== ch) {
       reelCanvas.width = cw
@@ -1041,13 +1254,11 @@ onMounted(async () => {
     ctx.fillStyle = '#0b0b0b'
     ctx.fillRect(0, 0, cw, ch)
     if (m && m.text) {
-      // Work in screen pixels: centre of the page = centre of the screen.
       const k = ((V / H) * cw) / PAGE_SPAN
       ctx.translate(cw / 2, ch / 2)
       ctx.rotate(-Math.PI / 2)
       ctx.scale(k, k)
       ctx.translate(-W / 2, -H / 2)
-      // scaleY(1.06) about the heading's centre, as in the CSS.
       ctx.translate(0, m.originY)
       ctx.scale(1, 1.06)
       ctx.translate(0, -m.originY)
@@ -1062,9 +1273,11 @@ onMounted(async () => {
       const desc = fm.actualBoundingBoxDescent || 0
       const baselineY = m.originY + (asc - desc) / 2
       ctx.save()
-      ctx.shadowColor = 'rgba(0,0,0,0.25)'
-      ctx.shadowBlur = 0.18 * m.size * k
-      ctx.shadowOffsetY = 0.04 * m.size * k * 1.06
+      if (!isSmall) {
+        ctx.shadowColor = 'rgba(0,0,0,0.25)'
+        ctx.shadowBlur = 0.18 * m.size * k
+        ctx.shadowOffsetY = 0.04 * m.size * k * 1.06
+      }
       ctx.fillText('BOREDLAB', W / 2, baselineY)
       ctx.restore()
       if (m.supRect && m.supSize) {
@@ -1078,26 +1291,25 @@ onMounted(async () => {
     reelTex.needsUpdate = true
   }
 
-  // Flipping pages
-  const SEG_X = 24
-  const SEG_Y = 4
+  // Flipping pages (yield per page on mobile, every 2 on desktop to keep TBT low)
+  const SEG_X = isSmall ? 8 : 12
+  const SEG_Y = 1
   interface Page {
-    hinge: THREE.Group
-    geo: THREE.PlaneGeometry
+    hinge: THREEType.Group
+    geo: THREEType.PlaneGeometry
     base: Float32Array
     zRight: number
     zLeft: number
     last: number
   }
   const pages: Page[] = []
-  let reelMat: THREE.MeshLambertMaterial | null = null
+  let reelMat: THREEType.MeshLambertMaterial | null = null
   for (let i = 0; i < TOTAL_PAGES; i++) {
     const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, SEG_X, SEG_Y)
     geo.translate(PAGE_W / 2 + 0.01, 0, 0)
     const base = Float32Array.from(geo.attributes.position!.array as Float32Array)
-    const frontMat = new THREE.MeshStandardMaterial({
+    const frontMat = new THREE.MeshLambertMaterial({
       map: i === REEL_PAGE ? printTex.right : makeTex(FRONTS[i]!, flipRes[0]!, flipRes[1]!),
-      roughness: 0.9,
     })
     const front = new THREE.Mesh(geo, frontMat)
     const backMap =
@@ -1106,10 +1318,8 @@ onMounted(async () => {
         : i < BACKS.length
           ? makeTex(BACKS[i]!, flipRes[0]!, flipRes[1]!, true)
           : printTex.left
-    let backMat: THREE.Material
+    let backMat: THREEType.Material
     if (i === REEL_PAGE) {
-      // Matte (no sheen), lit like paper while it turns; as the camera lands
-      // it fades to unlit, so its pixels equal the real heading's.
       const m = new THREE.MeshLambertMaterial({
         map: backMap,
         emissive: 0xffffff,
@@ -1124,11 +1334,11 @@ onMounted(async () => {
       reelMat = m
       backMat = m
     } else {
-      backMat = new THREE.MeshStandardMaterial({ map: backMap, roughness: 0.9, side: THREE.BackSide })
+      backMat = new THREE.MeshLambertMaterial({ map: backMap, side: THREE.BackSide })
     }
     const back = new THREE.Mesh(geo, backMat)
     if (i === REEL_PAGE) back.renderOrder = 10
-    front.castShadow = true
+    front.castShadow = false
     front.receiveShadow = true
     back.receiveShadow = true
     const hinge = new THREE.Group()
@@ -1142,19 +1352,20 @@ onMounted(async () => {
       zLeft: BLOCK_L + 0.002 + i * PAGE_DZ + (i === REEL_PAGE ? 0.008 : 0),
       last: -1,
     })
+
+    if (isSmall || i % 2 === 1) {
+      await yieldFrame()
+      if (finished || skipping || !renderer || !scene) return
+    }
   }
 
-  /* Bends a page into a curl. f = 0 flat on the right, f = 1 flat on the left.
-   * The free edge lags the spine (more at the top corner), like a thumbed page. */
+  /* Bends a page into a curl. f = 0 flat on the right, f = 1 flat on the left. */
   const shapePage = (p: Page, f: number) => {
     if (Math.abs(f - p.last) < 0.0004) return
     p.last = f
     p.hinge.position.z = lerp(p.zRight, p.zLeft, f)
-    const pos = p.geo.attributes.position as THREE.BufferAttribute
+    const pos = p.geo.attributes.position as THREEType.BufferAttribute
     const arr = pos.array as Float32Array
-    // The curl (how far the edge trails the spine). Kept below the point
-    // where a page that started later could bend past one ahead of it, so
-    // pages in the air never cut through each other.
     const lagBase = 0.95 * Math.sin(Math.PI * f)
     const ds = (PAGE_W + 0.01) / SEG_X
     for (let r = 0; r <= SEG_Y; r++) {
@@ -1180,66 +1391,82 @@ onMounted(async () => {
     p.geo.computeVertexNormals()
   }
 
-  // DOM spread anchor, glued to the book. It sits at a right angle to the
-  // pages so it reads upright once the book has turned 90°.
   const anchor = new THREE.Object3D()
   book.add(anchor)
-  // The heading lands on the real surface of the last page, so the camera's
-  // final distance (and therefore the text size) is measured to that plane.
   const ANCHOR_Z = pages[REEL_PAGE]!.zLeft
 
-  // ── Choreography state (tweened by GSAP, applied every frame) ──
-  const S = {
-    appear: 0,
-    open: 0,
-    push: 0,
-    turn: 0,
-    dom: 0,
-    flips: new Array<number>(TOTAL_PAGES).fill(0),
-  }
-
-  // The intro plays straight through on load.
   const clockStart = performance.now()
-
   const fitDistance = (w: number, h: number, aspect: number) =>
     Math.max(h / 2, w / 2 / aspect) / tanHalf
-  // The opposite: the box covers the whole screen (no background shows).
-  const coverDistance = (w: number, h: number, aspect: number) =>
-    Math.min(h / 2, w / 2 / aspect) / tanHalf
-  const SPREAD_W = 2 * (PAGE_W + 0.01)
-
   const PAGE_CENTER_Y = (PAGE_W + 0.01) / 2
   const finalFrame = (aspect: number) => {
-    // After the turn, the video page spans 2.6 wide × 1.96 tall above the
-    // spine. The final view (height V) sits centred inside it.
     const V = Math.min((PAGE_H * 0.98) / aspect, PAGE_W * 0.98)
     return { V, x: 0, y: PAGE_CENTER_Y, z: ANCHOR_Z + V / 2 / tanHalf }
   }
 
+  let lastClear = ''
+  let lastMangaOp = ''
+  let lastGrainOp = ''
+  let lastHudOp = ''
+  let lastTc = ''
+
   const apply = () => {
-    if (!renderer || !scene) return
-    const aspect = W / H
+    if (!renderer || !scene || finished) return
     const a = S.appear
-    const o = S.open
     const tr = S.turn
 
-    // Book stays hidden until the torn manga background finishes attaching.
-    book.visible = a > 0.002
+    if (hudRef.value) {
+      const hOp = String(Math.max(0, Math.min(a * 1.4, 1 - tr * 1.6)))
+      if (hOp !== lastHudOp) {
+        lastHudOp = hOp
+        hudRef.value.style.opacity = hOp
+      }
+    }
+    if (timecodeRef.value) {
+      const frames = Math.floor(((performance.now() - clockStart) / 1000) * 24)
+      const ss = Math.floor(frames / 24)
+      const tc = `TC 00:00:${String(ss).padStart(2, '0')}:${String(frames % 24).padStart(2, '0')}`
+      if (tc !== lastTc) {
+        lastTc = tc
+        timecodeRef.value.textContent = tc
+      }
+    }
+
+    // Book stays hidden while the torn manga background finishes attaching; skip WebGL render.
+    if (a <= 0.002) {
+      book.visible = false
+      return
+    }
+
+    const aspect = W / H
+    const o = S.open
+
+    book.visible = true
     book.position.y = lerp(-0.55, 0, a)
     book.rotation.x = lerp(lerp(lerp(-0.62, -0.24, a), -0.035, o), 0, tr)
     book.rotation.y = lerp(lerp(0.55, 0.14, a), 0, o)
     book.rotation.z = lerp(lerp(-0.12, 0.03, a), 0, o) - (Math.PI / 2) * tr
 
-
     coverPivot.rotation.y = -Math.PI * o
     leftBlock.visible = S.flips[0]! > 0.5 && tr < 0.05
     spine.scale.z = Math.max(0.02, 1 - o)
+    let topRightIdx = -1
+    let topLeftIdx = -1
     for (let i = 0; i < TOTAL_PAGES; i++) {
-      pages[i]!.hinge.visible = i === REEL_PAGE || tr < 0.05
-      shapePage(pages[i]!, S.flips[i]!)
+      const f = S.flips[i]!
+      if (topRightIdx === -1 && f < 0.999) topRightIdx = i
+      if (f > 0.001) topLeftIdx = i
+    }
+    for (let i = 0; i < TOTAL_PAGES; i++) {
+      const f = S.flips[i]!
+      const isVisible =
+        tr >= 0.05
+          ? i === REEL_PAGE
+          : (f > 0.001 && f < 0.999) || i === topRightIdx || i === topLeftIdx
+      pages[i]!.hinge.visible = isVisible
+      if (isVisible) shapePage(pages[i]!, f)
     }
 
-    // Camera: closed → open → final dive (no zoom-in/scale-out yo-yo on portrait phones).
     const closedD = fitDistance(COVER_W * 1.75, COVER_H * 1.38, aspect) * lerp(aspect >= 1 ? 1.35 : 1.15, 1, a)
     const bookFrame = Math.max(
       (COVER_W * 2 * 1.04) / 2 / aspect / tanHalf,
@@ -1253,9 +1480,7 @@ onMounted(async () => {
     const fin = finalFrame(aspect)
     cx = lerp(cx, fin.x, tr)
     cy = lerp(cy, fin.y, tr)
-    // The camera pulls back a touch mid-turn on landscape, and glides smoothly on portrait.
     cz = lerp(cz, fin.z, tr) + (aspect >= 1 ? Math.sin(Math.PI * tr) * 0.45 : 0)
-    // Slow handheld drift; it dies away as the camera locks onto the video.
     const t = (performance.now() - clockStart) / 1000
     const drift = Math.max(0, 1 - tr * 1.25) * a
     camera.position.set(
@@ -1268,17 +1493,13 @@ onMounted(async () => {
       Math.sin(t * 0.31 + 2.1) * 0.0045 * drift,
       Math.sin(t * 0.27) * 0.002 * drift,
     )
-    camera.aspect = aspect
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
 
-    renderer.toneMappingExposure = 0.04 + 0.98 * a
-    key.intensity = lerp(0.6, 1.6, a)
+    ambient.intensity = lerp(0.15, 0.95, a)
+    key.intensity = lerp(0.5, 1.4, a)
 
     anchor.position.set(-PAGE_CENTER_Y, 0, ANCHOR_Z)
     anchor.rotation.set(0, 0, Math.PI / 2)
     anchor.scale.setScalar(fin.V / H)
-    book.updateMatrixWorld(true)
 
     if (S.flips[REEL_PAGE]! > 0.001) drawReelPage(fin.V)
     if (reelMat) {
@@ -1287,175 +1508,99 @@ onMounted(async () => {
       reelMat.color.setScalar(1 - e)
       reelMat.emissiveIntensity = e
     }
-    // As the book turns, its red boards and endpaper sink into the dark, so only the black
-    // title page is left and no red slivers flicker at the screen edges.
     {
       const k = Math.min(1, Math.max(0, (tr - 0.05) / 0.5))
       const sink = k * k * (3 - 2 * k)
       redBoard.color.lerpColors(RED_BOARD, NIGHT, sink)
       endpaperMat.color.setScalar(1 - 0.94 * sink)
     }
+    if (table) table.visible = tr < 0.35
+    if (!isSmall) {
+      renderer.shadowMap.autoUpdate = a > 0.002 && o < 0.98
+    }
     renderer.render(scene, camera)
 
-    // Glue the DOM spread onto the book with the same camera (only once
-    // the turn has begun: before that it is invisible).
-    if (tr > 0 && viewRef.value && camRef.value && spreadRef.value) {
+    if (S.dom > 0.001 && viewRef.value && camRef.value && spreadRef.value) {
       const fovPx = camera.projectionMatrix.elements[5]! * (H / 2)
       viewRef.value.style.perspective = `${fovPx}px`
       camRef.value.style.transform = `translateZ(${fovPx}px)${cameraCss(camera.matrixWorldInverse)}translate(${W / 2}px,${H / 2}px)`
       spreadRef.value.style.transform = `translate(-50%,-50%)${objectCss(anchor.matrixWorld)}`
       spreadRef.value.style.opacity = String(S.dom)
     }
-    // Vignette and grain clear away as the camera lands, so nothing changes
-    // at the moment the page hands over to the real heading.
-    const clear = String(Math.max(0, 1 - tr * 1.15))
-    if (mangaBgRef.value) mangaBgRef.value.style.opacity = String(Math.max(0, 1 - tr * 1.35))
-    if (vignetteRef.value) vignetteRef.value.style.opacity = clear
-    if (grainRef.value) grainRef.value.style.opacity = String(0.12 * Math.max(0, 1 - tr * 1.15))
-    if (hudRef.value) hudRef.value.style.opacity = String(Math.max(0, Math.min(a * 1.4, 1 - tr * 1.6)))
-    if (timecodeRef.value) {
-      const frames = Math.floor(((performance.now() - clockStart) / 1000) * 24)
-      const ss = Math.floor(frames / 24)
-      timecodeRef.value.textContent = `TC 00:00:${String(ss).padStart(2, '0')}:${String(frames % 24).padStart(2, '0')}`
-    }
-  }
 
-  const loop = () => {
-    if (finished) return
-    apply()
-    rafId = window.requestAnimationFrame(loop)
+    const clear = String(Math.max(0, 1 - tr * 1.15))
+    const mOp = String(Math.max(0, 1 - tr * 1.35))
+    const gOp = String(0.12 * Math.max(0, 1 - tr * 1.15))
+    if (mangaBgRef.value && mOp !== lastMangaOp) {
+      lastMangaOp = mOp
+      mangaBgRef.value.style.opacity = mOp
+    }
+    if (vignetteRef.value && clear !== lastClear) {
+      lastClear = clear
+      vignetteRef.value.style.opacity = clear
+    }
+    if (grainRef.value && gOp !== lastGrainOp) {
+      lastGrainOp = gOp
+      grainRef.value.style.opacity = gOp
+    }
   }
 
   const onResize = () => {
     if (!renderer) return
     W = sticky.clientWidth
     H = sticky.clientHeight
+    camera.aspect = W / H
+    camera.updateProjectionMatrix()
     renderer.setSize(W, H, false)
   }
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') return skipIntro()
-    // The page is held still while the intro plays.
-    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) e.preventDefault()
-  }
-  const onWheel = (e: WheelEvent) => e.preventDefault()
-  const onTouchStart = () => {}
-  const onTouchMove = (e: TouchEvent) => e.preventDefault()
   window.addEventListener('resize', onResize, { passive: true })
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('wheel', onWheel, { passive: false })
-  window.addEventListener('touchstart', onTouchStart, { passive: true })
-  window.addEventListener('touchmove', onTouchMove, { passive: false })
-  removeListeners = () => {
-    window.removeEventListener('resize', onResize)
-    window.removeEventListener('keydown', onKey)
-    window.removeEventListener('wheel', onWheel)
-    window.removeEventListener('touchstart', onTouchStart)
-    window.removeEventListener('touchmove', onTouchMove)
-  }
+  removeSceneResize = () => window.removeEventListener('resize', onResize)
 
-  // ── Timeline ──
-  const tl = gsap.timeline({ paused: true, onComplete: finishIntro })
-  // Play at 1.35x so the torn-paper attach (~1.1s) and book sequence (~3.9s) are both clearly visible.
-  tl.timeScale(1.35)
-  introTl = tl
-
-  // 00 · torn manga pieces fly in and attach together first
-  for (let i = 0; i < MANGA_PIECES.length; i++) {
-    const pieceEl = mangaPieceRefs.value[i]
-    const spec = MANGA_PIECES[i]
-    if (!pieceEl || !spec) continue
-    tl.fromTo(
-      pieceEl,
-      {
-        x: spec.fromX,
-        y: spec.fromY,
-        rotation: spec.fromRot,
-        opacity: 0,
-        scale: 1.1,
-      },
-      {
-        x: 0,
-        y: 0,
-        rotation: 0,
-        opacity: 1,
-        scale: 1,
-        duration: 0.85,
-        ease: 'power3.out',
-      },
-      i * 0.14,
-    )
-  }
-
-  // 01 · once the background is connected, the closed book rises onto it
-  const bookAt = 1.45
-  tl.to(S, { appear: 1, duration: 0.85, ease: 'power3.out' }, bookAt)
-
-  // The cover swings open while the book is still rising (no waiting on the
-  // closed book)…
-  tl.call(() => { stageIndex.value = 2 }, undefined, bookAt + 0.45)
-  tl.to(S, { open: 1, duration: 0.85, ease: 'power3.inOut' }, bookAt + 0.45)
-
-  // …and the pages start to riffle as the cover settles.
-  const pagesAt = bookAt + 1.2
-  const flipStart = pagesAt
-  for (let i = 0; i < PAGE_COUNT; i++) {
-    const n = i / (PAGE_COUNT - 1)
-    // A quick thumb-riffle: pages snap over one after another.
-    const at = flipStart + 0.95 * Math.pow(n, 1.2)
-    tl.to(S.flips, { [i]: 1, duration: i === PAGE_COUNT - 1 ? 0.65 : 0.5, ease: 'power2.inOut' }, at)
-  }
-  const flipsEnd = flipStart + 0.95 + 0.65
-
-  tl.call(() => { stageIndex.value = 3 }, undefined, flipsEnd - 0.35)
-  // (Phones only: pull back to fit the whole logo before the last page lands.)
-  tl.to(S, { push: 1, duration: 1.15, ease: 'sine.inOut' }, flipsEnd - 1.0)
-
-
-  // 04 · the book turns and dives in to the full-screen video
-  // The printed page turns over: its back holds the hero video.
-  // A brief beat to take in the logo, then the page turns.
-  const reelAt = flipsEnd + 0.55
-  tl.call(() => { stageIndex.value = 4 }, undefined, reelAt)
-  tl.to(S.flips, { [REEL_PAGE]: 1, duration: 0.6, ease: 'power2.inOut' }, reelAt)
-
-  // The book turns and zooms into the video page; the real video takes over.
-  const turnAt = reelAt + 0.62
-  tl.call(warmHeroVideo, undefined, turnAt)
-  tl.to(S, { turn: 1, duration: 1.65, ease: 'power3.inOut' }, turnAt)
-  // Hand over once the camera is completely still: page and heading match,
-  // so a short dissolve is invisible.
-  tl.to(S, { dom: 1, duration: 0.2, ease: 'none' }, turnAt + 1.7)
-
-  // If Inter Variable finishes loading after the 1200ms race, repaint the title page cleanly.
   document.fonts?.ready.then(() => {
-    reelKey = ''
-    if (!finished && renderer) drawReelPage(finalFrame(W / H).V)
+    if (!fontsLoadedAtDraw && !finished && renderer) {
+      reelKey = ''
+      drawReelPage(finalFrame(W / H).V)
+    }
   })
 
-  apply()
-  // Compile every shader now so the first page turn doesn't hitch.
-  renderer.compile(scene, camera)
-  // Do the heavy one-off work up front: paint the title page and upload
-  // every texture to the GPU, so nothing stalls mid-animation.
+  await yieldFrame()
+  if (finished || skipping || !renderer || !scene) return
   drawReelPage(finalFrame(W / H).V)
-  const textures = new Set<THREE.Texture>()
+  await yieldFrame()
+  if (finished || skipping || !renderer || !scene) return
+
+  renderer.compile(scene, camera)
+  await yieldFrame()
+  if (finished || skipping || !renderer || !scene) return
+
+  const textures = new Set<THREEType.Texture>()
   scene.traverse((o) => {
-    const mats = (o as THREE.Mesh).material
+    const mats = (o as THREEType.Mesh).material
     for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
-      for (const key of ['map', 'emissiveMap'] as const) {
-        const tex = (m as THREE.MeshStandardMaterial)[key]
+      for (const texKey of ['map', 'emissiveMap'] as const) {
+        const tex = (m as THREEType.MeshLambertMaterial)[texKey]
         if (tex) textures.add(tex)
       }
     }
   })
-  textures.forEach((tex) => renderer!.initTexture(tex))
-  rafId = window.requestAnimationFrame(loop)
-  requestAnimationFrame(() => {
-    if (!finished) {
-      lockScroll()
-      tl.play()
+  const texList = Array.from(textures)
+  for (let i = 0; i < texList.length; i++) {
+    renderer.initTexture(texList[i]!)
+    if (i % 4 === 3) {
+      await yieldFrame()
+      if (finished || skipping || !renderer || !scene) return
     }
-  })
+  }
+
+  await yieldFrame()
+  if (finished || skipping || !renderer || !scene) return
+  applyScene = apply
+  sceneReady = true
+  apply()
+  if (waitingForScene && !finished && !skipping) {
+    waitingForScene = false
+    tl.play()
+  }
 })
 
 // Scroll-synchronized exit to the rest of the home page (reverses on scroll up)
@@ -1535,13 +1680,29 @@ onUnmounted(() => {
     aria-label="BoredLab Editorial Book Introduction"
   >
     <div ref="stickyRef" class="book-intro__sticky">
-      <!-- Crisp manga panel collage background behind the 3D book (torn-paper reverse attach) -->
+      <!-- Crisp manga panel collage background behind the 3D book (SSR-visible base + torn-paper attach) -->
       <div
         ref="mangaBgRef"
         class="book-intro__manga-bg"
         :class="{ 'book-intro__manga-bg--hidden': isSpreadVisible }"
         aria-hidden="true"
       >
+        <div class="book-intro__manga-base">
+          <picture class="book-intro__manga-picture">
+            <source media="(max-width: 1023px)" :srcset="mangaBgMobileSrc" />
+            <img
+              ref="mangaBaseImgRef"
+              :src="mangaBgSrc"
+              width="1344"
+              height="756"
+              alt=""
+              class="book-intro__manga-img book-intro__manga-img--base"
+              fetchpriority="high"
+              decoding="sync"
+            />
+          </picture>
+          <div class="book-intro__manga-base-dim" />
+        </div>
         <div
           v-for="(piece, idx) in MANGA_PIECES"
           :key="idx"
@@ -1549,7 +1710,7 @@ onUnmounted(() => {
           class="book-intro__manga-piece"
           :style="{ clipPath: piece.clip }"
         >
-          <img :src="mangaBgSrc" alt="" class="book-intro__manga-img" decoding="async" />
+          <div class="book-intro__manga-shard-bg" />
         </div>
         <div class="book-intro__manga-scrim" />
       </div>
@@ -1593,13 +1754,14 @@ onUnmounted(() => {
               <div class="upper-frame" :class="{ 'upper-frame--live': isVideoRevealed }">
                 <video
                   ref="videoRef"
-                  src="/media/video/vid-home-hero.mp4"
+                  :src="heroVideoSrc"
+                  :poster="heroVideoPreload === 'auto' ? heroPosterSrc : undefined"
                   class="upper-frame__video"
                   :class="{ 'upper-frame__video--revealed': isVideoRevealed }"
                   loop
                   muted
                   playsinline
-                  preload="auto"
+                  :preload="heroVideoPreload"
                   @timeupdate="onTimeUpdate"
                   @loadedmetadata="onLoadedMetadata"
                   @canplaythrough="onCanPlayThrough"
@@ -1716,6 +1878,23 @@ onUnmounted(() => {
   display: none;
 }
 
+.book-intro__manga-base {
+  inset: 1px;
+  position: absolute;
+}
+
+.book-intro__manga-picture {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.book-intro__manga-base-dim {
+  background: rgba(11, 11, 11, 0.72);
+  inset: 0;
+  position: absolute;
+}
+
 .book-intro__manga-piece {
   inset: 0;
   opacity: 0;
@@ -1729,6 +1908,25 @@ onUnmounted(() => {
   object-fit: cover;
   opacity: 0.78;
   width: 100%;
+}
+
+.book-intro__manga-img--base {
+  opacity: 1;
+}
+
+.book-intro__manga-shard-bg {
+  background-image: url('/media/intro/manga-bg-dense-mobile.webp');
+  background-position: center;
+  background-size: cover;
+  height: 100%;
+  opacity: 0.78;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .book-intro__manga-shard-bg {
+    background-image: url('/media/intro/manga-bg-dense.webp');
+  }
 }
 
 .book-intro__manga-scrim {
@@ -1760,9 +1958,10 @@ onUnmounted(() => {
   z-index: 2;
 }
 
-/* Subtle static film grain over the intro. */
+/* Subtle static film grain over the intro (pre-rendered canvas tile, zero SVG filter cost). */
 .book-intro__filmgrain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: var(--intro-grain-url, none);
+  background-repeat: repeat;
   inset: 0;
   mix-blend-mode: overlay;
   opacity: 0.1;
@@ -1899,7 +2098,8 @@ onUnmounted(() => {
 }
 
 .open-book__grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-image: var(--intro-grain-url, none);
+  background-repeat: repeat;
   inset: 0;
   mix-blend-mode: multiply;
   opacity: 0.06;

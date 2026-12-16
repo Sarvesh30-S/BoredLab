@@ -35,6 +35,7 @@ const canPreload = computed(() => route.path !== '/' || heroBuffered.value)
 
 const isLoaded = ref(false)
 const isNearViewport = ref(false)
+const canShowPoster = ref(false)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const { reducedMotion } = useReducedMotion()
 const isMobile = ref(false)
@@ -84,6 +85,10 @@ onMounted(() => {
   updateViewport()
   window.addEventListener('resize', updateViewport, { passive: true })
 
+  if (props.autoplay || canPreload.value) {
+    canShowPoster.value = true
+  }
+
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean, effectiveType?: string } }).connection
   isLite.value = !!conn && (!!conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType ?? ''))
 
@@ -99,17 +104,19 @@ onMounted(() => {
   }
 
   if (canAmbientPlay()) {
+    const preloadObserverRootMargin = '500px 0px'
     preloadObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
             isNearViewport.value = true
+            canShowPoster.value = true
             preloadObserver?.disconnect()
             preloadObserver = null
           }
         }
       },
-      { rootMargin: '250px 0px' },
+      { rootMargin: preloadObserverRootMargin },
     )
     preloadObserver.observe(el)
   }
@@ -121,6 +128,7 @@ onMounted(() => {
           if (!videoRef.value) continue
           if (entry.isIntersecting) {
             isNearViewport.value = true
+            canShowPoster.value = true
             videoRef.value.play().catch(() => {})
           } else {
             videoRef.value.pause()
@@ -146,6 +154,19 @@ watch(
   },
 )
 
+watch(
+  () => props.autoplayInView,
+  (allowed) => {
+    const el = videoRef.value
+    if (!el || !canAmbientPlay()) return
+    if (!allowed) {
+      el.pause()
+    } else if (isNearViewport.value) {
+      el.play().catch(() => {})
+    }
+  },
+)
+
 onUnmounted(() => {
   stopOnLeave()
   window.removeEventListener('resize', updateViewport)
@@ -161,13 +182,25 @@ onUnmounted(() => {
     class="base-video"
     :class="{
       'base-video--fit': isFit,
-      'base-video--loaded': isLoaded || !!poster,
+      'base-video--loaded': isLoaded,
     }"
   >
+    <img
+      v-if="poster && !isLoaded && canShowPoster"
+      :src="poster"
+      alt=""
+      aria-hidden="true"
+      class="base-video__poster"
+      loading="lazy"
+      decoding="async"
+      :style="{
+        objectFit: fit,
+        objectPosition: focalPoint,
+      }"
+    />
     <video
       ref="videoRef"
       :src="resolvedSrc"
-      :poster="poster ?? undefined"
       :aria-label="alt || undefined"
       :autoplay="autoplay && !reducedMotion"
       :loop="loop"
@@ -176,7 +209,7 @@ onUnmounted(() => {
       playsinline
       disablepictureinpicture
       controlslist="nodownload noplaybackrate"
-      :preload="autoplay || (isNearViewport && canPreload) ? 'auto' : (canPreload ? 'metadata' : 'none')"
+      :preload="autoplay || (isNearViewport && canPreload) ? 'auto' : 'none'"
       :style="{
         objectFit: fit,
         objectPosition: focalPoint,
@@ -198,15 +231,24 @@ onUnmounted(() => {
   width: 100%;
 }
 
+.base-video__poster,
 .base-video video {
   height: 100%;
   left: 0;
-  opacity: 0;
   position: absolute;
   top: 0;
   transform: translateZ(0);
-  transition: opacity 0.6s var(--ease-quart-out);
   width: 100%;
+}
+
+.base-video__poster {
+  pointer-events: none;
+  z-index: 1;
+}
+
+.base-video video {
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-quart-out);
   z-index: 2;
 }
 

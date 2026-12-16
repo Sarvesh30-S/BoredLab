@@ -138,21 +138,25 @@ const buildParticles = () => {
     bottom: h / 2 + (baseline + desc - h / 2) * props.scaleY + pad,
   }
 
-  // Adaptive step targets ~6,500–8,000 fine micro-particles on desktop, ~3,000 on mobile
-  const step = Math.max(3, Math.round(fontSize / 72))
+  // Adaptive step targets ~6,500–8,000 fine micro-particles on desktop, ~1,500 on mobile
+  const step = w < 768 ? Math.max(4, Math.round(fontSize / 48)) : Math.max(3, Math.round(fontSize / 72))
   particleSize = Math.max(1.6, step * 0.92)
 
-  const img = octx.getImageData(0, 0, w, h).data
-  const next: Particle[] = []
   const yStart = Math.max(0, Math.floor(inkBounds.top))
   const yEnd = Math.min(h - 1, Math.ceil(inkBounds.bottom))
   const xStart = Math.max(0, Math.floor(inkBounds.left))
   const xEnd = Math.min(w - 1, Math.ceil(inkBounds.right))
+  const cropW = Math.max(1, xEnd - xStart + 1)
+  const cropH = Math.max(1, yEnd - yStart + 1)
+  const img = octx.getImageData(xStart, yStart, cropW, cropH).data
+  const next: Particle[] = []
 
   let idx = 0
   for (let y = yStart; y <= yEnd; y += step) {
+    const ry = y - yStart
     for (let x = xStart; x <= xEnd; x += step) {
-      const a = img[(y * w + x) * 4 + 3] ?? 0
+      const rx = x - xStart
+      const a = img[(ry * cropW + rx) * 4 + 3] ?? 0
       if (a > 110) {
         // Deterministic pseudo-random seed per particle
         const s = Math.sin(idx * 12.9898 + x * 0.17 + y * 0.31) * 43758.5453
@@ -172,12 +176,13 @@ const buildParticles = () => {
   }
 
   particles = next
-  draw()
-
-  if (!hasEmittedReady) {
-    hasEmittedReady = true
-    emit('ready')
-  }
+  window.requestAnimationFrame(() => {
+    draw()
+    if (!hasEmittedReady) {
+      hasEmittedReady = true
+      emit('ready')
+    }
+  })
 }
 
 const BUCKETS = 5
@@ -422,6 +427,8 @@ onMounted(() => {
   }
 
   resizeObserver = new ResizeObserver(() => {
+    const r = wrap.getBoundingClientRect()
+    if (Math.round(r.width) === width && Math.round(r.height) === height) return
     buildParticles()
   })
   resizeObserver.observe(wrap)

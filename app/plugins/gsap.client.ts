@@ -1,11 +1,10 @@
 import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { SplitText } from 'gsap/SplitText'
 import Lenis from 'lenis'
 
 export default defineNuxtPlugin((nuxtApp) => {
-  gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase)
+  gsap.registerPlugin(ScrollTrigger, CustomEase)
 
   CustomEase.create('expoOut', '0.19, 1, 0.22, 1')
   CustomEase.create('pageOut', '0.44, 0.14, 0.28, 1')
@@ -197,7 +196,6 @@ export default defineNuxtPlugin((nuxtApp) => {
     provide: {
       gsap,
       ScrollTrigger,
-      SplitText,
       lenis,
     },
   }

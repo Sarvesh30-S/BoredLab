@@ -29,8 +29,8 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     fit: 'cover',
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
-    srcMobile: null,
-    poster: '/media/video/vid-home-hero-poster.jpg',
+    srcMobile: '/media/video/vid-home-hero-mobile.mp4',
+    poster: '/media/video/vid-home-hero-poster.webp',
     alt: 'The Bored Lab showreel montage',
   },
   'IMG-HOME-STUDIO-01': {
@@ -64,8 +64,8 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     fit: 'cover',
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
-    srcMobile: null,
-    poster: '/media/video/vid-home-hero-poster.jpg',
+    srcMobile: '/media/video/vid-home-hero-mobile.mp4',
+    poster: '/media/video/vid-home-hero-poster.webp',
     alt: 'The Bored Lab showreel preview',
   },
   'VID-REEL-FULL': {
@@ -77,7 +77,8 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     fit: 'contain',
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
-    poster: '/media/video/vid-home-hero-poster.jpg',
+    srcMobile: '/media/video/vid-home-hero-mobile.mp4',
+    poster: '/media/video/vid-home-hero-poster.webp',
     alt: 'The Bored Lab full showreel',
   },
   'IMG-NEWS-01': {
