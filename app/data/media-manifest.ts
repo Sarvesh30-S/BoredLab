@@ -14,9 +14,20 @@ export interface MediaSlotSpec {
   src: string | null
   /** Optional 720p rendition for viewports < 1024px */
   srcMobile?: string | null
+  /**
+   * Optional lighter renditions chosen by the device/network tier
+   * (utils/perf-tier.ts): medium ~720p, low ~480p. When a rendition is missing
+   * on the server, BaseVideo falls back to the next better source.
+   */
+  renditions?: { medium?: string | null, low?: string | null }
   /** Optional poster image for video slots */
   poster?: string | null
   alt?: string
+}
+
+const HERO_RENDITIONS = {
+  medium: '/media/video/vid-home-hero-mobile.mp4',
+  low: '/media/video/vid-home-hero-480.mp4',
 }
 
 const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
@@ -30,6 +41,7 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
     srcMobile: '/media/video/vid-home-hero-mobile.mp4',
+    renditions: HERO_RENDITIONS,
     poster: '/media/video/vid-home-hero-poster.webp',
     alt: 'The Bored Lab showreel montage',
   },
@@ -65,6 +77,7 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
     srcMobile: '/media/video/vid-home-hero-mobile.mp4',
+    renditions: HERO_RENDITIONS,
     poster: '/media/video/vid-home-hero-poster.webp',
     alt: 'The Bored Lab showreel preview',
   },
@@ -78,6 +91,7 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     focalPoint: '50% 50%',
     src: '/media/video/vid-home-hero.mp4',
     srcMobile: '/media/video/vid-home-hero-mobile.mp4',
+    renditions: HERO_RENDITIONS,
     poster: '/media/video/vid-home-hero-poster.webp',
     alt: 'The Bored Lab full showreel',
   },
@@ -131,6 +145,7 @@ const WORK_SLOTS: Record<string, MediaSlotSpec> = Object.fromEntries(
       focalPoint: '50% 50%',
       src: `${dir}.mp4`,
       srcMobile: null,
+      renditions: { medium: `${dir}-720.mp4`, low: `${dir}-480.mp4` },
       poster: `${dir}-poster.jpg`,
       alt: film.title,
     }

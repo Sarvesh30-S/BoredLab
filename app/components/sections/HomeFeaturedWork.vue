@@ -42,6 +42,15 @@ useScrollTrigger(
         onEnterBack: () => {
           activeIndex.value = idx
         },
+        onToggle: (self) => {
+          if (self.isActive) activeIndex.value = idx
+        },
+        onRefresh: (self) => {
+          if (self.isActive) activeIndex.value = idx
+        },
+        onLeave: () => {
+          if (isLast) activeIndex.value = -1
+        },
         onLeaveBack: () => {
           if (idx === 0) activeIndex.value = -1
         },
@@ -126,6 +135,8 @@ useScrollTrigger(
         0,
       )
     })
+
+    ScrollTrigger.refresh()
   },
   { scope: sectionRef },
 )

@@ -62,6 +62,10 @@ const resolveMediaUrl = (url: string | null | undefined): string | null => {
 const resolvedSrc = computed(() => resolveMediaUrl(spec.value.src))
 const resolvedSrcMobile = computed(() => resolveMediaUrl(spec.value.srcMobile))
 const resolvedPoster = computed(() => resolveMediaUrl(spec.value.poster))
+const resolvedRenditions = computed(() => {
+  const r = spec.value.renditions
+  return r ? { medium: resolveMediaUrl(r.medium), low: resolveMediaUrl(r.low) } : null
+})
 </script>
 
 <template>
@@ -80,6 +84,7 @@ const resolvedPoster = computed(() => resolveMediaUrl(spec.value.poster))
         v-if="spec.kind === 'video'"
         :src="resolvedSrc"
         :src-mobile="resolvedSrcMobile"
+        :renditions="resolvedRenditions"
         :poster="resolvedPoster"
         :alt="spec.alt"
         :is-fit="isFit"

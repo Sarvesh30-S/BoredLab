@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { registerVideo, setVideoKind, unregisterVideo } from '~/utils/video-manager'
+
 const props = withDefaults(
   defineProps<{
     src: string
     srcMobile?: string | null
+    renditions?: { medium?: string | null, low?: string | null } | null
     poster?: string | null
     alt?: string
     isFit?: boolean
@@ -16,6 +19,7 @@ const props = withDefaults(
   }>(),
   {
     srcMobile: null,
+    renditions: null,
     poster: null,
     alt: '',
     isFit: true,
@@ -35,31 +39,94 @@ const canPreload = computed(() => route.path !== '/' || heroBuffered.value)
 
 const isLoaded = ref(false)
 const isNearViewport = ref(false)
-const canShowPoster = ref(false)
+// Must equal the server render during (lazy) hydration: heroBuffered is
+// client-only state, so canPreload is applied in onMounted instead.
+const canShowPoster = ref(props.autoplay || route.path !== '/')
 const videoRef = ref<HTMLVideoElement | null>(null)
 const { reducedMotion } = useReducedMotion()
 const isMobile = ref(false)
 
 /**
- * Data-saver / slow-network mode. The work films are full-quality masters
- * (tens to hundreds of MB), so on a phone with Save-Data on or a 2G/3G
- * connection the ambient, muted loops stay on their poster frame. Films the
- * visitor explicitly opens (rendered with controls) still play.
+ * Device/network tier (utils/perf-tier.ts) picks the rendition: original on
+ * capable devices, 720p on constrained ones, 480p on slow networks or when
+ * playback keeps dropping frames. Save-Data / 2G keeps ambient, muted loops on
+ * their poster frame; films the visitor explicitly opens (controls) still play.
  */
-const isLite = ref(false)
+const { videoTier, liteVideo } = usePerfTier()
+const failedSrcs = useFailedVideoSources()
+const isMounted = ref(false)
 
-const canAmbientPlay = () => !reducedMotion.value && (!isLite.value || props.controls)
+const canAmbientPlay = () => !reducedMotion.value && (!liteVideo.value || props.controls)
+
+// A film the visitor chose to watch (controls) never drops below 720p unless
+// Save-Data / 2G asked for the lightest delivery.
+const effectiveTier = computed(() =>
+  props.controls && videoTier.value === 'low' && !liteVideo.value ? 'medium' : videoTier.value,
+)
+
+const candidates = computed(() =>
+  videoCandidates(effectiveTier.value, isMobile.value, props.src, props.srcMobile, props.renditions),
+)
 
 const resolvedSrc = computed(() => {
-  if (isMobile.value && props.srcMobile) return props.srcMobile
-  return props.src
+  // No source until mounted: the tier is only known on the client, and an SSR
+  // src would start downloading the master before hydration (poster shows).
+  if (!isMounted.value) return undefined
+  const list = candidates.value
+  return list.find((s) => !failedSrcs.value.includes(s)) ?? list[list.length - 1] ?? props.src
 })
+
+/* A missing rendition (404) falls back to the next better source. */
+const onError = () => {
+  const src = resolvedSrc.value
+  const list = candidates.value
+  if (src && list.indexOf(src) < list.length - 1 && !failedSrcs.value.includes(src)) {
+    failedSrcs.value = [...failedSrcs.value, src]
+  }
+}
+
+/* Keep the playhead when the tier swaps the source mid-loop. */
+let resumeAt = 0
+watch(
+  resolvedSrc,
+  (_next, prev) => {
+    const el = videoRef.value
+    resumeAt = prev && el && el.currentTime > 0 ? el.currentTime : 0
+  },
+  { flush: 'pre' },
+)
+const onMetadata = () => {
+  const el = videoRef.value
+  if (el && resumeAt > 0 && Number.isFinite(el.duration)) {
+    el.currentTime = resumeAt % el.duration
+  }
+  resumeAt = 0
+}
+
+const preloadMargin = computed(() => {
+  const home = route.path === '/'
+  if (videoTier.value === 'low') return home ? '400px 0px' : '300px 0px'
+  if (videoTier.value === 'medium') return home ? '800px 0px' : '500px 0px'
+  return home ? '1200px 0px' : '700px 0px'
+})
+
+const preloadMode = computed(() => {
+  if (!isMounted.value) return props.autoplay ? 'auto' : 'none' // = server render
+  if (props.autoplay || isNearViewport.value) return 'auto'
+  return canPreload.value && route.path === '/' && videoTier.value !== 'low' ? 'metadata' : 'none'
+})
+
+const playEl = (el: HTMLVideoElement | null) => {
+  if (!el || !canAmbientPlay()) return
+  if (el.preload !== 'auto') el.preload = 'auto'
+  el.play().catch(() => {})
+}
 
 const onReady = () => {
   isLoaded.value = true
   const el = videoRef.value
-  if (el && el.paused && (props.autoplay || (props.autoplayInView && isNearViewport.value)) && canAmbientPlay()) {
-    el.play().catch(() => {})
+  if (el && el.paused && (props.autoplay || (props.autoplayInView && isNearViewport.value))) {
+    playEl(el)
   }
 }
 
@@ -81,7 +148,7 @@ const updateViewport = () => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   updateViewport()
   window.addEventListener('resize', updateViewport, { passive: true })
 
@@ -89,22 +156,23 @@ onMounted(() => {
     canShowPoster.value = true
   }
 
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean, effectiveType?: string } }).connection
-  isLite.value = !!conn && (!!conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType ?? ''))
+  isMounted.value = true
 
+  await nextTick()
   const el = videoRef.value
   if (!el) return
+
+  registerVideo(el, props.controls && !props.muted ? 'user' : 'ambient')
 
   if (el.readyState >= 2) {
     isLoaded.value = true
   }
 
-  if (props.autoplay && canAmbientPlay()) {
-    el.play().catch(() => {})
+  if (props.autoplay) {
+    playEl(el)
   }
 
   if (canAmbientPlay()) {
-    const preloadObserverRootMargin = '500px 0px'
     preloadObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -113,10 +181,13 @@ onMounted(() => {
             canShowPoster.value = true
             preloadObserver?.disconnect()
             preloadObserver = null
+            if (props.autoplay || props.autoplayInView) {
+              playEl(videoRef.value)
+            }
           }
         }
       },
-      { rootMargin: preloadObserverRootMargin },
+      { rootMargin: preloadMargin.value },
     )
     preloadObserver.observe(el)
   }
@@ -129,7 +200,7 @@ onMounted(() => {
           if (entry.isIntersecting) {
             isNearViewport.value = true
             canShowPoster.value = true
-            videoRef.value.play().catch(() => {})
+            playEl(videoRef.value)
           } else {
             videoRef.value.pause()
           }
@@ -143,11 +214,12 @@ onMounted(() => {
 
 watch(
   () => props.autoplay,
-  (playing) => {
+  async (playing) => {
+    await nextTick()
     const el = videoRef.value
     if (!el || !canAmbientPlay()) return
     if (playing) {
-      el.play().catch(() => {})
+      playEl(el)
     } else {
       el.pause()
     }
@@ -156,16 +228,48 @@ watch(
 
 watch(
   () => props.autoplayInView,
-  (allowed) => {
+  async (allowed) => {
+    await nextTick()
     const el = videoRef.value
     if (!el || !canAmbientPlay()) return
     if (!allowed) {
       el.pause()
     } else if (isNearViewport.value) {
-      el.play().catch(() => {})
+      playEl(el)
     }
   },
 )
+
+watch(canPreload, async (ready) => {
+  if (!ready) return
+  await nextTick()
+  const el = videoRef.value
+  if (!el) return
+  if (props.autoplay || (props.autoplayInView && isNearViewport.value)) {
+    playEl(el)
+  }
+})
+
+watch(resolvedSrc, async () => {
+  isLoaded.value = false
+  await nextTick()
+  const el = videoRef.value
+  if (!el) return
+  if (props.autoplay || (props.autoplayInView && isNearViewport.value)) {
+    playEl(el)
+  }
+})
+
+watch(
+  () => props.controls && !props.muted,
+  (user) => {
+    if (videoRef.value) setVideoKind(videoRef.value, user ? 'user' : 'ambient')
+  },
+)
+
+onBeforeUnmount(() => {
+  if (videoRef.value) unregisterVideo(videoRef.value)
+})
 
 onUnmounted(() => {
   stopOnLeave()
@@ -191,7 +295,7 @@ onUnmounted(() => {
       alt=""
       aria-hidden="true"
       class="base-video__poster"
-      loading="lazy"
+      :loading="autoplay || isNearViewport ? 'eager' : 'lazy'"
       decoding="async"
       :style="{
         objectFit: fit,
@@ -209,13 +313,15 @@ onUnmounted(() => {
       playsinline
       disablepictureinpicture
       controlslist="nodownload noplaybackrate"
-      :preload="autoplay || (isNearViewport && canPreload) ? 'auto' : 'none'"
+      :preload="preloadMode"
       :style="{
         objectFit: fit,
         objectPosition: focalPoint,
       }"
       @loadeddata="onReady"
       @canplay="onReady"
+      @loadedmetadata="onMetadata"
+      @error="onError"
     />
   </div>
 </template>
@@ -243,13 +349,13 @@ onUnmounted(() => {
 
 .base-video__poster {
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
 }
 
 .base-video video {
   opacity: 0;
   transition: opacity 0.6s var(--ease-quart-out);
-  z-index: 2;
+  z-index: 3;
 }
 
 .base-video--loaded video {

@@ -16,6 +16,7 @@
  */
 import type * as THREEType from '~/utils/three-book'
 import type gsapType from 'gsap'
+import { registerVideo, unregisterVideo } from '~/utils/video-manager'
 
 const ParticleWordmark = defineAsyncComponent(() => import('~/components/ui/ParticleWordmark.vue'))
 
@@ -36,13 +37,41 @@ const mangaPieceRefs = ref<HTMLElement[]>([])
 const titleRef = ref<HTMLElement | null>(null)
 
 const mangaBgSrc = '/media/intro/manga-bg-dense.webp'
-const mangaBgMobileSrc = '/media/intro/manga-bg-dense-mobile.webp'
 const heroPosterSrc = '/media/video/vid-home-hero-poster.webp'
 const isMobileViewport = ref(false)
 const heroVideoPreload = ref<'none' | 'metadata' | 'auto'>('none')
-const heroVideoSrc = computed(() =>
-  isMobileViewport.value ? '/media/video/vid-home-hero-mobile.mp4' : '/media/video/vid-home-hero.mp4',
+/*
+ * Hero source follows the device/network tier (utils/perf-tier.ts):
+ * HIGH 1080p (720p on small screens), MEDIUM 720p, LOW 480p. A missing file
+ * falls back to the next better one. Until mount the SSR source is kept so
+ * hydration matches; preload is 'none' then, so nothing downloads early.
+ */
+const HERO_SRC = {
+  full: '/media/video/vid-home-hero.mp4',
+  medium: '/media/video/vid-home-hero-mobile.mp4',
+  low: '/media/video/vid-home-hero-480.mp4',
+}
+const { renderTier, videoTier } = usePerfTier()
+const failedVideoSrcs = useFailedVideoSources()
+const heroTierReady = ref(false)
+const heroCandidates = computed(() =>
+  videoCandidates(videoTier.value, isMobileViewport.value, HERO_SRC.full, HERO_SRC.medium, {
+    medium: HERO_SRC.medium,
+    low: HERO_SRC.low,
+  }),
 )
+const heroVideoSrc = computed(() => {
+  if (!heroTierReady.value) return HERO_SRC.full
+  const list = heroCandidates.value
+  return list.find((s) => !failedVideoSrcs.value.includes(s)) ?? HERO_SRC.full
+})
+const onHeroError = () => {
+  const src = heroVideoSrc.value
+  const list = heroCandidates.value
+  if (list.indexOf(src) < list.length - 1 && !failedVideoSrcs.value.includes(src)) {
+    failedVideoSrcs.value = [...failedVideoSrcs.value, src]
+  }
+}
 
 // 6 interlocking jagged torn-paper shards that share exact tear boundaries (+0.4% overlap)
 // so when they fly in and attach, they lock into one seamless continuous manga page.
@@ -154,9 +183,17 @@ const onCanPlayThrough = () => {
   heroBuffered.value = true
 }
 
+const onHeroCanPlay = () => {
+  const el = videoRef.value
+  if (el && el.paused && !isVideoPaused.value && (isVideoRevealed.value || videoWarm)) {
+    el.play().catch(() => {})
+  }
+}
+
 const playVideo = (fromStart = false) => {
   const el = videoRef.value
   if (!el) return
+  if (el.preload !== 'auto') el.preload = 'auto'
   if (fromStart) {
     try {
       el.currentTime = 0
@@ -484,7 +521,8 @@ const REEL_PAGE = PAGE_COUNT
 const PRINT_SPAN = 1.96
 const PRINT_H = 2.6
 
-const PRINT_LOGO_SRC = '/media/brand/tbm-logo-ink.webp'
+// Full-resolution master: the logo spans a whole page, the 480px webp was stretched ~3x.
+const PRINT_LOGO_SRC = '/media/brand/tbm-logo-ink.png'
 let printLogo: HTMLImageElement | null = null
 const loadPrintLogo = () =>
   new Promise<void>((resolve) => {
@@ -711,6 +749,7 @@ const warmHeroVideo = () => {
   heroVideoPreload.value = 'auto'
   const el = videoRef.value
   if (!el || videoWarm) return
+  if (el.preload !== 'auto') el.preload = 'auto'
   videoWarm = true
   el.play().catch(() => {
     videoWarm = false
@@ -772,6 +811,8 @@ onMounted(async () => {
   if (!import.meta.client) return
   setTheme('light')
   isMobileViewport.value = window.innerWidth < 1024
+  heroTierReady.value = true
+  if (videoRef.value) registerVideo(videoRef.value, 'ambient')
 
   const gsap = nuxtApp.$gsap as typeof gsapType | undefined
   const canvas = canvasRef.value
@@ -961,11 +1002,19 @@ onMounted(async () => {
   if (finished || skipping) return
 
   const isSmall = window.matchMedia('(max-width: 767px)').matches
+  /*
+   * Picture quality is never reduced: every desktop renders at the screen's
+   * own pixel ratio (up to 1.25) with MSAA and real-time soft shadows. Phones
+   * keep their lighter shadow path but now render sharp (MSAA, up to 2x
+   * instead of the old 0.85x upscale). The cost is held down by rendering only while the
+   * timeline moves and freeing the GPU as soon as the intro ends.
+   */
+  const shadowsOn = !isSmall
 
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !isSmall,
+      antialias: true,
       alpha: true,
       stencil: false,
       powerPreference: 'high-performance',
@@ -986,10 +1035,14 @@ onMounted(async () => {
   let W = sticky.clientWidth
   let H = sticky.clientHeight
 
-  renderer.setPixelRatio(isSmall ? 0.85 : Math.min(window.devicePixelRatio || 1, 1.25))
+  const deviceDpr = window.devicePixelRatio || 1
+  // Phones: the book occupies a small area, so rendering at the screen's own
+  // density (up to 2x) is affordable and keeps page text sharp on 3x displays.
+  const pixelRatio = isSmall ? Math.min(deviceDpr, 2) : Math.min(deviceDpr, 1.25)
+  renderer.setPixelRatio(pixelRatio)
   renderer.setSize(W, H, false)
-  renderer.shadowMap.enabled = !isSmall
-  if (!isSmall) {
+  renderer.shadowMap.enabled = shadowsOn
+  if (shadowsOn) {
     renderer.shadowMap.type = THREE.PCFShadowMap
   }
   renderer.toneMapping = THREE.NoToneMapping
@@ -1004,9 +1057,9 @@ onMounted(async () => {
   scene.add(ambient)
   const key = new THREE.DirectionalLight(0xfff1e0, 1.4)
   key.position.set(-2.8, 3.6, 6)
-  if (!isSmall) {
+  if (shadowsOn) {
     key.castShadow = true
-    key.shadow.mapSize.set(384, 384)
+    key.shadow.mapSize.setScalar(384)
     key.shadow.camera.left = -3.2
     key.shadow.camera.right = 3.2
     key.shadow.camera.top = 3.2
@@ -1021,13 +1074,13 @@ onMounted(async () => {
   scene.add(fill)
 
   let table: THREEType.Mesh | null = null
-  if (!isSmall) {
+  if (shadowsOn) {
     table = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.5 }))
     table.position.z = -COVER_T - 0.002
     table.receiveShadow = true
     scene.add(table)
   } else {
-    // Lightweight baked radial shadow under the book on mobile (avoids second shadow render pass)
+    // Lightweight baked radial shadow under the book on phones / LOW tier (no second shadow render pass)
     const shCanvas = document.createElement('canvas')
     shCanvas.width = shCanvas.height = 128
     const sctx = shCanvas.getContext('2d')!
@@ -1046,8 +1099,23 @@ onMounted(async () => {
     scene.add(shPlane)
   }
 
-  // Textures
-  const flipRes = isSmall ? [256, 340] : [512, 682]
+  // Textures are painted at the size they are seen. The open book spans about
+  // min(viewport height, 2/3 of its width); a page texture smaller than that
+  // is stretched by the GPU and reads soft (the old fixed 512x682 was ~1.6x
+  // upscaled on a 1080p screen). Capped to keep GPU memory sane.
+  const texDpr = Math.min(deviceDpr, isSmall ? 3 : 2)
+  // The book is tilted for most of the intro: anisotropic filtering keeps the
+  // printed pages sharp at grazing angles instead of smearing them.
+  const maxAniso = Math.min(isSmall ? 4 : 8, renderer.capabilities.getMaxAnisotropy())
+  const maxTexH = Math.min(
+    renderer.capabilities.maxTextureSize,
+    isSmall ? 1024 : renderTier.value === 'high' ? 2048 : 1536,
+  )
+  const pageTexH = Math.min(
+    maxTexH,
+    Math.max(isSmall ? 340 : 682, Math.ceil((Math.min(H, W * 0.667) * 1.05 * texDpr) / 32) * 32),
+  )
+  const flipRes = [Math.round(pageTexH * 0.75), pageTexH]
   const makeTex = (draw: Design, w: number, h: number, mirror = false) => {
     const c = document.createElement('canvas')
     c.width = w
@@ -1055,7 +1123,7 @@ onMounted(async () => {
     draw(c.getContext('2d')!, w, h, w / 100)
     const tex = new THREE.CanvasTexture(c)
     tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = isSmall ? 1 : 4
+    tex.anisotropy = maxAniso
     if (mirror) {
       tex.repeat.x = -1
       tex.offset.x = 1
@@ -1064,13 +1132,15 @@ onMounted(async () => {
   }
 
   // The final spread: the logo already printed across both pages.
-  const printRes = isSmall ? [384, 512] : [960, 1280]
+  // The printed spread is the one the camera dives into: give it 1.5x headroom.
+  const printH = Math.min(renderer.capabilities.maxTextureSize, Math.max(isSmall ? 512 : 1280, Math.ceil(pageTexH * 1.5)))
+  const printRes = [Math.round(printH * 0.75), printH]
   const paintPrint = (side: Side) => {
     const c = Object.assign(document.createElement('canvas'), { width: printRes[0], height: printRes[1] })
     drawPrintPage(c.getContext('2d')!, c.width, c.height, side)
     const tex = new THREE.CanvasTexture(c)
     tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = isSmall ? 1 : 4
+    tex.anisotropy = maxAniso
     if (side === 'left') {
       tex.repeat.x = -1
       tex.offset.x = 1
@@ -1143,8 +1213,8 @@ onMounted(async () => {
   const coverPivot = new THREE.Group()
   coverPivot.position.set(0, 0, closedTop / 2)
   book.add(coverPivot)
-  const endpaperMat = new THREE.MeshLambertMaterial({ map: makeTex(designEndpaper, isSmall ? 256 : 512, isSmall ? 340 : 680, true) })
-  const coverRes = isSmall ? [384, 512] : [768, 1020]
+  const endpaperMat = new THREE.MeshLambertMaterial({ map: makeTex(designEndpaper, flipRes[0]!, flipRes[1]!, true) })
+  const coverRes = [Math.round(Math.max(pageTexH, isSmall ? 512 : 1020) * 0.753), Math.max(pageTexH, isSmall ? 512 : 1020)]
   const coverMesh = new THREE.Mesh(new THREE.BoxGeometry(COVER_W, COVER_H, COVER_T), [
     redBoard,
     redBoard,
@@ -1172,7 +1242,7 @@ onMounted(async () => {
   reelTex.generateMipmaps = !isSmall
   reelTex.minFilter = isSmall ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter
   reelTex.magFilter = THREE.LinearFilter
-  reelTex.anisotropy = Math.min(isSmall ? 2 : 8, renderer.capabilities.getMaxAnisotropy())
+  reelTex.anisotropy = maxAniso
   reelTex.repeat.x = -1
   reelTex.offset.x = 1
   const PAGE_SPAN = PAGE_W + 0.01
@@ -1239,9 +1309,10 @@ onMounted(async () => {
     reelKey = key
     fontsLoadedAtDraw = document.fonts?.status === 'loaded'
     const m = measureTitle()
-    const dpr = Math.min(window.devicePixelRatio || 1, isSmall ? 1.15 : 1.75)
+    // Lands full-screen at the end of the dive: paint it at the screen's pixel density.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const pxPerWorld = (H / V) * dpr
-    const maxReelW = isSmall ? 768 : 1280
+    const maxReelW = isSmall ? 2048 : 4096
     const cw = Math.min(renderer!.capabilities.maxTextureSize, maxReelW, Math.ceil(PAGE_SPAN * pxPerWorld))
     const ch = Math.round((cw * PAGE_H) / PAGE_SPAN)
     if (reelCanvas.width !== cw || reelCanvas.height !== ch) {
@@ -1273,7 +1344,7 @@ onMounted(async () => {
       const desc = fm.actualBoundingBoxDescent || 0
       const baselineY = m.originY + (asc - desc) / 2
       ctx.save()
-      if (!isSmall) {
+      {
         ctx.shadowColor = 'rgba(0,0,0,0.25)'
         ctx.shadowBlur = 0.18 * m.size * k
         ctx.shadowOffsetY = 0.04 * m.size * k * 1.06
@@ -1515,7 +1586,7 @@ onMounted(async () => {
       endpaperMat.color.setScalar(1 - 0.94 * sink)
     }
     if (table) table.visible = tr < 0.35
-    if (!isSmall) {
+    if (shadowsOn) {
       renderer.shadowMap.autoUpdate = a > 0.002 && o < 0.98
     }
     renderer.render(scene, camera)
@@ -1659,6 +1730,10 @@ useScrollTrigger(
   { scope: sectionRef },
 )
 
+onBeforeUnmount(() => {
+  if (videoRef.value) unregisterVideo(videoRef.value)
+})
+
 onUnmounted(() => {
   window.clearTimeout(cleanUpTimer)
   window.clearTimeout(revealTimer)
@@ -1689,7 +1764,6 @@ onUnmounted(() => {
       >
         <div class="book-intro__manga-base">
           <picture class="book-intro__manga-picture">
-            <source media="(max-width: 1023px)" :srcset="mangaBgMobileSrc" />
             <img
               ref="mangaBaseImgRef"
               :src="mangaBgSrc"
@@ -1764,7 +1838,9 @@ onUnmounted(() => {
                   :preload="heroVideoPreload"
                   @timeupdate="onTimeUpdate"
                   @loadedmetadata="onLoadedMetadata"
+                  @canplay="onHeroCanPlay"
                   @canplaythrough="onCanPlayThrough"
+                  @error="onHeroError"
                 />
 
                 <div class="hero-title-shade" aria-hidden="true" />
@@ -1915,7 +1991,7 @@ onUnmounted(() => {
 }
 
 .book-intro__manga-shard-bg {
-  background-image: url('/media/intro/manga-bg-dense-mobile.webp');
+  background-image: url('/media/intro/manga-bg-dense.webp');
   background-position: center;
   background-size: cover;
   height: 100%;
@@ -1923,11 +1999,6 @@ onUnmounted(() => {
   width: 100%;
 }
 
-@media (min-width: 1024px) {
-  .book-intro__manga-shard-bg {
-    background-image: url('/media/intro/manga-bg-dense.webp');
-  }
-}
 
 .book-intro__manga-scrim {
   background: radial-gradient(ellipse at 50% 50%, rgba(11, 11, 11, 0.22) 25%, rgba(11, 11, 11, 0.65) 100%);
@@ -2093,8 +2164,11 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
+/* No will-change: transform here. It makes Chrome rasterize the spread once
+   at its small starting size and scale that bitmap up through the dive, so
+   the title and video landed soft. Without it the layer re-rasterizes crisp. */
 .open-book--animating {
-  will-change: transform, opacity;
+  will-change: opacity;
 }
 
 .open-book__grain {
