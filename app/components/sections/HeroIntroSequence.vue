@@ -229,9 +229,8 @@ onMounted(async () => {
   octx.fillText('BOREDLAB', w / 2, baseline)
   octx.restore()
 
-  const step = Math.max(3, Math.round(fontSize / 42))
-  const pSize = Math.max(1.8, step * 0.62)
-  const imgData = octx.getImageData(0, 0, w, h).data
+  const step = Math.max(4, Math.round(fontSize / 34))
+  const pSize = Math.max(2, step * 0.62)
 
   // Clean outer-only border matching ParticleWordmark (punches out overlapping glyph interiors)
   const borderOff = document.createElement('canvas')
@@ -258,6 +257,12 @@ onMounted(async () => {
 
   const letterTop = h / 2 + (baseline - asc - h / 2) * scaleY
   const letterBottom = h / 2 + (baseline + desc - h / 2) * scaleY
+  const bandTop = Math.max(0, Math.floor(letterTop - 2))
+  const bandBottom = Math.min(h, Math.ceil(letterBottom + 2))
+  const bandHeight = Math.max(1, bandBottom - bandTop)
+  // Read only the tight wordmark band instead of the full viewport canvas
+  const imgData = octx.getImageData(0, bandTop, w, bandHeight).data
+
   const word = 'BOREDLAB'
   const wTotal = Math.max(1, metrics.width)
   const wordLeft = w / 2 - wTotal / 2
@@ -270,18 +275,38 @@ onMounted(async () => {
     glyphBoxes.push({ x0, x1 })
   }
 
+  // Pre-render one radial glow sprite once instead of calling createRadialGradient 8x per frame
+  const beamW = Math.max(12, Math.round(w * 0.016))
+  const glowSprite = document.createElement('canvas')
+  glowSprite.width = beamW * 2
+  glowSprite.height = 64
+  const gctx = glowSprite.getContext('2d')
+  if (gctx) {
+    const grad = gctx.createRadialGradient(beamW, 32, 0, beamW, 32, beamW)
+    grad.addColorStop(0, 'rgba(254, 197, 45, 0.78)')
+    grad.addColorStop(1, 'rgba(254, 197, 45, 0)')
+    gctx.fillStyle = grad
+    gctx.fillRect(0, 0, glowSprite.width, glowSprite.height)
+  }
+
   interface IntroDot {
     tx: number
     ty: number
     delay: number
   }
   const letterHeight = Math.max(1, letterBottom - letterTop)
+  const scanStartX = Math.max(0, Math.floor(glyphBoxes[0]!.x0))
+  const scanEndX = Math.min(w, Math.ceil(glyphBoxes[glyphBoxes.length - 1]!.x1))
   const dots: IntroDot[] = []
-  for (let y = Math.max(0, Math.floor(letterTop - 2)); y < Math.min(h, Math.ceil(letterBottom + 2)); y += step) {
+  for (let row = 0; row < bandHeight; row += step) {
+    const y = bandTop + row
     const localY = Math.min(1, Math.max(0, (y - letterTop) / letterHeight))
-    for (let x = 0; x < w; x += step) {
-      if (imgData[(y * w + x) * 4 + 3]! > 128) {
-        const g = glyphBoxes.find((box) => x >= box.x0 && x <= box.x1) ?? glyphBoxes[0]!
+    const rowOffset = row * w
+    let gi = 0
+    for (let x = scanStartX; x < scanEndX; x += step) {
+      if (imgData[(rowOffset + x) * 4 + 3]! > 128) {
+        while (gi < glyphBoxes.length - 1 && x > glyphBoxes[gi]!.x1) gi++
+        const g = glyphBoxes[gi]!
         const localX = Math.min(1, Math.max(0, (x - g.x0) / Math.max(1, g.x1 - g.x0)))
         dots.push({
           tx: x,
@@ -292,6 +317,18 @@ onMounted(async () => {
       }
     }
   }
+
+  const AMBER_STYLES = [
+    'rgba(254, 197, 45, 0.35)',
+    'rgba(254, 197, 45, 0.65)',
+    'rgba(254, 197, 45, 0.9)',
+    'rgba(254, 197, 45, 1)',
+  ] as const
+  const WHITE_STYLES = [
+    'rgba(244, 241, 234, 0.6)',
+    'rgba(244, 241, 234, 0.82)',
+    'rgba(244, 241, 234, 1)',
+  ] as const
 
   const drawFrame = (borderProg: number, fillProg: number, borderAlpha: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -315,15 +352,13 @@ onMounted(async () => {
       // Subtle #fec52d system scan crest on each letter's advancing border edge
       if (borderProg < 0.995) {
         ctx.globalCompositeOperation = 'source-atop'
-        const beamW = Math.max(12, w * 0.016)
+        const spriteW = beamW * 2 * dpr
+        const spriteTop = bandTop * dpr
+        const spriteH = bandHeight * dpr
         for (let i = 0; i < glyphBoxes.length; i++) {
           const g = glyphBoxes[i]!
-          const edgeX = g.x0 + (g.x1 - g.x0) * borderProg
-          const grad = ctx.createRadialGradient(edgeX * dpr, (h / 2) * dpr, 0, edgeX * dpr, (h / 2) * dpr, beamW * dpr)
-          grad.addColorStop(0, 'rgba(254, 197, 45, 0.75)')
-          grad.addColorStop(1, 'rgba(254, 197, 45, 0)')
-          ctx.fillStyle = grad
-          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          const edgeX = (g.x0 + (g.x1 - g.x0) * borderProg) * dpr
+          ctx.drawImage(glowSprite, edgeX - spriteW * 0.5, spriteTop, spriteW, spriteH)
         }
       }
       ctx.restore()
@@ -333,18 +368,27 @@ onMounted(async () => {
     if (fillProg > 0.001) {
       const popSpan = 0.26
       const head = fillProg * (0.8 + popSpan)
+      let lastStyle = ''
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i]!
-        const t = Math.min(1, Math.max(0, (head - d.delay) / popSpan))
+        const t = (head - d.delay) / popSpan
         if (t <= 0) continue
+        const clampedT = t >= 1 ? 1 : t
 
         // Crisp pop-in overshoot at target pixel (0 -> 1.35 -> 1.0)
-        const s = t < 0.65 ? (t / 0.65) * 1.35 : 1.35 - ((t - 0.65) / 0.35) * 0.35
+        const s = clampedT < 0.65 ? (clampedT / 0.65) * 1.35 : 1.35 - ((clampedT - 0.65) / 0.35) * 0.35
         const size = pSize * s
-        if (t < 0.72) {
-          ctx.fillStyle = `rgba(254, 197, 45, ${Math.min(1, t * 1.5).toFixed(2)})`
+        let style: string
+        if (clampedT < 0.72) {
+          const idx = clampedT < 0.25 ? 0 : clampedT < 0.45 ? 1 : clampedT < 0.62 ? 2 : 3
+          style = AMBER_STYLES[idx]!
         } else {
-          ctx.fillStyle = `rgba(244, 241, 234, ${Math.min(1, 0.4 + 0.6 * t).toFixed(2)})`
+          const idx = clampedT < 0.84 ? 0 : clampedT < 0.95 ? 1 : 2
+          style = WHITE_STYLES[idx]!
+        }
+        if (style !== lastStyle) {
+          ctx.fillStyle = style
+          lastStyle = style
         }
         ctx.fillRect(d.tx - size * 0.5, d.ty - size * 0.5, size, size)
       }
@@ -360,51 +404,51 @@ onMounted(async () => {
   })
   introTl = tl
 
-  // 0.0 -> 0.15s: Pure black beat (no logo, nothing)
-  // 0.15 -> 1.05s: White BOREDLAB border generates itself with reincarnation trace
+  // 0.0 -> 0.08s: Pure black beat (no logo, nothing)
+  // 0.08 -> 0.78s: White BOREDLAB border generates simultaneously across every letter
   tl.to(
     state,
     {
       borderProg: 1,
       pct: 50,
-      duration: 0.9,
+      duration: 0.7,
       ease: 'power2.inOut',
       onUpdate: () => {
         loadPct.value = Math.round(state.pct)
         drawFrame(state.borderProg, state.fill, state.borderAlpha)
       },
     },
-    0.15,
+    0.08,
   )
 
-  tl.call(warmHeroVideo, undefined, 0.45)
+  tl.call(warmHeroVideo, undefined, 0.3)
 
-  // 1.05 -> 1.85s: After border is completely generated, particles materialize in-place inside it
+  // 0.78 -> 1.42s: After border is completely generated, particles materialize in-place inside every letter
   tl.to(
     state,
     {
       fill: 1,
       pct: 100,
-      duration: 0.8,
+      duration: 0.64,
       ease: 'power2.out',
       onUpdate: () => {
         loadPct.value = Math.round(state.pct)
         drawFrame(state.borderProg, state.fill, state.borderAlpha)
       },
     },
-    1.05,
+    0.78,
   )
 
-  // 1.85 -> 2.4s: Border fades away and main hero + header appear seamlessly
+  // 1.42 -> 1.85s: Border fades away and main hero + header appear seamlessly
   tl.to(
     state,
     {
       borderAlpha: 0,
-      duration: 0.35,
+      duration: 0.28,
       ease: 'power2.out',
       onUpdate: () => drawFrame(state.borderProg, state.fill, state.borderAlpha),
     },
-    1.85,
+    1.42,
   )
 
   tl.call(
@@ -414,17 +458,17 @@ onMounted(async () => {
       playVideo(!videoWarm)
     },
     undefined,
-    1.9,
+    1.45,
   )
 
   tl.to(
     overlay,
     {
       opacity: 0,
-      duration: 0.55,
+      duration: 0.45,
       ease: 'expo.out',
     },
-    1.95,
+    1.5,
   )
 })
 

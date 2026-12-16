@@ -21,11 +21,11 @@ const scheduleDotGrid = () => {
     if (typeof win.requestIdleCallback === 'function') {
       win.requestIdleCallback(() => {
         showDotGrid.value = true
-      }, { timeout: 1500 })
+      }, { timeout: 2500 })
     } else {
       showDotGrid.value = true
     }
-  }, 500)
+  }, 1200)
 }
 
 watch([isDone, heroBuffered, isHome], scheduleDotGrid, { immediate: true })

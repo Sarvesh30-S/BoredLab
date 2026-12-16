@@ -15,11 +15,11 @@ useHead({
   <main class="route-index">
     <HeroIntroSequence />
     <HomeIntro />
-    <LazyHomeFeaturedWork :hydrate-on-visible="{ rootMargin: '1600px' }" />
-    <LazyHomeAbout :hydrate-on-visible="{ rootMargin: '1600px' }" />
-    <LazyHomeClients :hydrate-on-visible="{ rootMargin: '1600px' }" />
-    <LazyReelPlayer :hydrate-on-visible="{ rootMargin: '1600px' }" />
-    <LazyHomeNews :hydrate-on-visible="{ rootMargin: '1600px' }" />
-    <LazySiteFooter :hydrate-on-visible="{ rootMargin: '1600px' }" />
+    <LazyHomeFeaturedWork :hydrate-on-visible="{ rootMargin: '600px' }" />
+    <LazyHomeAbout :hydrate-on-visible="{ rootMargin: '400px' }" />
+    <LazyHomeClients :hydrate-on-visible="{ rootMargin: '400px' }" />
+    <LazyReelPlayer :hydrate-on-visible="{ rootMargin: '400px' }" />
+    <LazyHomeNews :hydrate-on-visible="{ rootMargin: '400px' }" />
+    <LazySiteFooter :hydrate-on-visible="{ rootMargin: '400px' }" />
   </main>
 </template>
