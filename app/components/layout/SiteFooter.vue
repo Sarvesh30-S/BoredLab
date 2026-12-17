@@ -123,7 +123,7 @@ useScrollTrigger(
 
       <!-- Giant Parallax Watermark -->
       <div ref="giantTextRef" class="footer-giant-bg-text" aria-hidden="true">
-        BOREDLAB
+        <BrandLogo class="footer-giant-bg-text__logo" />
       </div>
 
       <!-- 1. Diagonal Sleek Marquee -->
@@ -245,20 +245,12 @@ useScrollTrigger(
 }
 
 .cinematic-footer {
-  --f-bg: #070709;
-  --f-fg: #f4f1ea;
-  --f-muted: rgba(244, 241, 234, 0.58);
-  --f-accent: var(--c-signal, #fec52d);
-  --pill-bg-1: rgba(244, 241, 234, 0.045);
-  --pill-bg-2: rgba(244, 241, 234, 0.015);
-  --pill-border: rgba(244, 241, 234, 0.12);
-  --pill-highlight: rgba(244, 241, 234, 0.14);
-  --pill-shadow: rgba(0, 0, 0, 0.55);
-  --pill-bg-1-hover: rgba(244, 241, 234, 0.1);
-  --pill-bg-2-hover: rgba(244, 241, 234, 0.03);
-  --pill-border-hover: rgba(254, 197, 45, 0.45);
-  --pill-highlight-hover: rgba(244, 241, 234, 0.24);
-  --pill-shadow-hover: rgba(0, 0, 0, 0.78);
+  /* Site palette: ink sheet, paper type, signal accent. */
+  --f-bg: var(--c-ink);
+  --f-fg: var(--c-paper);
+  --f-muted: color-mix(in srgb, var(--c-paper) 62%, transparent);
+  --f-accent: var(--c-signal);
+  --pill-border: color-mix(in srgb, var(--c-paper) 24%, transparent);
 
   background-color: var(--f-bg);
   bottom: 0;
@@ -335,39 +327,38 @@ useScrollTrigger(
 }
 
 /* Giant Background Text */
+/* The brand logo as a faint watermark, sunk slightly below the bottom edge. */
 .footer-giant-bg-text {
-  background: linear-gradient(180deg, rgba(244, 241, 234, 0.09) 0%, transparent 62%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  bottom: -4vh;
-  color: transparent;
-  font-size: 20vw;
-  font-weight: 900;
+  bottom: -3vw;
+  color: var(--c-paper);
   left: 50%;
-  letter-spacing: -0.055em;
-  line-height: 0.78;
+  line-height: 0;
   pointer-events: none;
   position: absolute;
   transform: translateX(-50%);
   user-select: none;
-  -webkit-text-stroke: 1px rgba(244, 241, 234, 0.06);
   white-space: nowrap;
   z-index: 0;
 }
 
+.footer-giant-bg-text__logo {
+  display: block;
+  height: auto;
+  opacity: 0.06;
+  width: 96vw;
+}
+
 /* Diagonal Marquee */
 .footer-marquee {
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  background: rgba(7, 7, 9, 0.65);
-  border-bottom: 1px solid rgba(244, 241, 234, 0.1);
-  border-top: 1px solid rgba(244, 241, 234, 0.1);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  background: var(--f-bg);
+  border-bottom: 1px solid var(--pill-border);
+  border-top: 1px solid var(--pill-border);
   left: 0;
   overflow: hidden;
   padding: 1.1rem 0;
   position: absolute;
-  top: 3rem;
+  /* Below the fixed header (logo + menu), even where the band tilts up. */
+  top: 6rem;
   transform: rotate(-2deg) scale(1.06);
   width: 100%;
   z-index: 10;
@@ -376,7 +367,13 @@ useScrollTrigger(
 @media (max-width: 767px) {
   .footer-marquee {
     padding: 0.75rem 0;
-    top: 2.2rem;
+    top: 5.6rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .footer-marquee {
+    top: 5vw;
   }
 }
 
@@ -384,9 +381,9 @@ useScrollTrigger(
   animation: footer-scroll-marquee 40s linear infinite;
   color: var(--f-muted);
   display: flex;
-  font-size: clamp(1rem, 1.1vw, 1.25rem);
-  font-weight: 700;
-  letter-spacing: 0.28em;
+  font-size: clamp(1.1rem, 0.75vw, 1.3rem);
+  font-weight: 440;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   width: max-content;
 }
@@ -428,20 +425,18 @@ useScrollTrigger(
 }
 
 .footer-heading {
-  font-size: clamp(4.2rem, 8.2vw, 9.6rem);
-  font-weight: 900;
+  color: var(--f-fg);
+  font-size: clamp(5.6rem, 9vw, 15.6rem);
+  font-weight: 500;
   letter-spacing: -0.04em;
-  line-height: 0.95;
+  line-height: 0.85;
   margin-bottom: clamp(2.2rem, 3.6vw, 4.4rem);
   text-align: center;
 }
 
+/* Flat type, as everywhere else on the site. */
 .footer-text-glow {
-  background: linear-gradient(180deg, #f4f1ea 0%, rgba(244, 241, 234, 0.42) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 0 24px rgba(244, 241, 234, 0.14));
-  -webkit-text-fill-color: transparent;
+  color: var(--f-fg);
 }
 
 .footer-links {
@@ -469,53 +464,50 @@ useScrollTrigger(
 }
 
 /* Glass Pill */
+/* Flat outline pill: no glass, gradients or shadows. Fills with the signal colour on hover. */
 .footer-glass-pill {
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  background: linear-gradient(145deg, var(--pill-bg-1) 0%, var(--pill-bg-2) 100%);
+  background: transparent;
   border: 1px solid var(--pill-border);
   border-radius: 9999px;
-  box-shadow:
-    0 10px 30px -10px var(--pill-shadow),
-    inset 0 1px 1px var(--pill-highlight),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.75);
   color: var(--f-fg);
   text-decoration: none;
   transition:
-    background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    background-color 0.4s var(--ease-expo-out),
+    border-color 0.4s var(--ease-expo-out),
+    color 0.4s var(--ease-expo-out);
 }
 
-.footer-glass-pill:hover {
-  background: linear-gradient(145deg, var(--pill-bg-1-hover) 0%, var(--pill-bg-2-hover) 100%);
-  border-color: var(--pill-border-hover);
-  box-shadow:
-    0 20px 40px -10px var(--pill-shadow-hover),
-    inset 0 1px 1px var(--pill-highlight-hover);
-  color: #ffffff;
+.footer-glass-pill:hover,
+.footer-glass-pill:focus-visible {
+  background-color: var(--f-accent);
+  border-color: var(--f-accent);
+  color: var(--c-ink);
 }
 
 .footer-pill--primary {
   align-items: center;
   display: inline-flex;
-  font-size: clamp(1.25rem, 1.15vw, 1.5rem);
-  font-weight: 700;
+  font-size: clamp(1.5rem, 1.25vw, 2rem);
+  font-weight: 440;
   gap: 0.9rem;
-  padding: 1.3rem 2.4rem;
+  letter-spacing: -0.01em;
+  padding: 1.2rem 2.2rem;
 }
 
 .footer-pill--accent {
-  border-color: rgba(254, 197, 45, 0.4);
+  border-color: var(--f-accent);
 }
 
 .footer-pill__dot {
   background-color: var(--f-accent);
   border-radius: 50%;
-  box-shadow: 0 0 10px rgba(254, 197, 45, 0.8);
-  height: 0.7rem;
-  width: 0.7rem;
+  height: 0.6rem;
+  transition: background-color 0.4s var(--ease-expo-out);
+  width: 0.6rem;
+}
+
+.footer-pill--accent:hover .footer-pill__dot {
+  background-color: var(--c-ink);
 }
 
 .footer-pill__icon {
@@ -532,26 +524,30 @@ useScrollTrigger(
   width: 1.5rem;
 }
 
-.footer-pill--primary:hover .footer-pill__icon {
-  color: var(--f-accent);
+.footer-pill--primary:hover .footer-pill__icon,
+.footer-pill--accent:hover .footer-pill__arrow {
+  color: var(--c-ink);
 }
 
 .footer-pill--accent:hover .footer-pill__arrow {
   transform: translateX(0.3rem);
 }
 
+/* Small uppercase labels, like the header nav. */
 .footer-pill--secondary {
   align-items: center;
   color: var(--f-muted);
   display: inline-flex;
-  font-size: clamp(1.1rem, 0.95vw, 1.3rem);
-  font-weight: 500;
-  padding: 0.85rem 1.8rem;
+  font-size: clamp(1.1rem, 0.75vw, 1.3rem);
+  font-weight: 440;
+  letter-spacing: 0.04em;
+  padding: 0.85rem 1.6rem;
+  text-transform: uppercase;
 }
 
 @media (max-width: 767px) {
   .footer-pill--primary {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
     padding: 1rem 1.7rem;
   }
 
@@ -585,10 +581,10 @@ useScrollTrigger(
   align-items: center;
   color: var(--f-muted);
   display: flex;
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: clamp(1.1rem, 0.75vw, 1.3rem);
+  font-weight: 440;
   gap: 0.7rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.04em;
   order: 2;
   text-transform: uppercase;
 }
@@ -615,7 +611,6 @@ useScrollTrigger(
 
 .footer-top-btn {
   align-items: center;
-  background: linear-gradient(145deg, var(--pill-bg-1) 0%, var(--pill-bg-2) 100%);
   color: var(--f-muted);
   display: inline-flex;
   height: 4.4rem;

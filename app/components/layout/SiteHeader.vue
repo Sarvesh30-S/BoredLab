@@ -6,6 +6,9 @@ const { scrollTo } = useLenis()
 const bookIntroPlayed = useState<boolean>('boredlab-book-intro-played', () => false)
 
 const isHome = computed(() => route.path === '/')
+// The home hero shows the logo large; the header copy appears once it has flown up here.
+const logoInHero = useState<boolean>('brand-logo-in-hero', () => false)
+const isLogoHidden = computed(() => isHome.value && logoInHero.value)
 const isMobileNavOpen = ref(false)
 
 const onHomeClick = (e: MouseEvent) => {
@@ -38,6 +41,11 @@ const navItems = [
   { label: 'Contact', to: '/contact' },
 ]
 
+// Desktop nav bar links (same as the phone menu).
+const deskItems = navItems
+
+const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
+
 const toggleMobileNav = () => {
   isMobileNavOpen.value = !isMobileNavOpen.value
 }
@@ -52,8 +60,21 @@ const onKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape') isMobileNavOpen.value = false
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+// The full-screen menu is phone/tablet only: close it if the window grows to desktop.
+let desktopQuery: MediaQueryList | null = null
+const onDesktopChange = (e: MediaQueryListEvent) => {
+  if (e.matches) isMobileNavOpen.value = false
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  desktopQuery = window.matchMedia('(min-width: 1024px)')
+  desktopQuery.addEventListener('change', onDesktopChange)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  desktopQuery?.removeEventListener('change', onDesktopChange)
+})
 </script>
 
 <template>
@@ -69,29 +90,33 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       'header--nav-open': isMobileNavOpen,
     }"
   >
-    <div class="header-logo">
-      <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Monkey — Home" @click="onHomeClick($event)">
-        <!-- Cream logo over dark sections, black logo over light ones. -->
-        <img
-          src="/media/brand/tbm-logo-paper.webp"
-          alt="The Bored Monkey — Creations & Connections"
-          class="header-logo__img header-logo__img--paper"
-          width="480"
-          height="84"
-          decoding="async"
-        />
-        <img
-          src="/media/brand/tbm-logo-ink.webp"
-          alt=""
-          aria-hidden="true"
-          class="header-logo__img header-logo__img--ink"
-          width="480"
-          height="84"
-          loading="lazy"
-          decoding="async"
-        />
+    <div class="header-logo" :class="{ 'header-logo--handoff': isLogoHidden }">
+      <NuxtLink to="/" class="header-logo__link" aria-label="The Bored Lab — Home" @click="onHomeClick($event)">
+        <!-- Paper over dark sections, ink over light ones (via currentColor). -->
+        <BrandLogo class="header-logo__mark" aria-hidden="true" />
       </NuxtLink>
     </div>
+
+    <!-- Desktop nav bar (≥1024px); phones use the menu button below. -->
+    <nav class="desk-nav" aria-label="Primary navigation">
+      <ul class="desk-nav__list">
+        <li v-for="(item, i) in deskItems" :key="item.to" class="desk-nav__item">
+          <NuxtLink
+            :to="item.to"
+            class="link link--has-dot desk-nav__link"
+            :class="{ 'desk-nav__link--active': isActive(item.to) }"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
+            @click="onNavClick(item.to, $event)"
+          >
+            <span class="dot dot--6 dot--red dot--filled" aria-hidden="true" />
+            <span class="link__label" :data-label="item.label">
+              <span class="link__text">{{ item.label }}</span>
+            </span>
+          </NuxtLink>
+          <i v-if="i < deskItems.length - 1" class="desk-nav__slash" aria-hidden="true">/</i>
+        </li>
+      </ul>
+    </nav>
 
     <button
       type="button"
@@ -107,7 +132,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </svg>
     </button>
 
-    <nav class="nav" :class="{ 'nav--open': isMobileNavOpen }" aria-label="Primary navigation">
+    <nav class="nav" :class="{ 'nav--open': isMobileNavOpen }" aria-label="Menu">
       <div class="nav__wrapper">
         <ul class="nav__list">
           <li
@@ -198,44 +223,48 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .header-logo__link {
-  color: currentColor;
+  color: var(--c-paper);
   display: block;
-  height: 3rem;
+  height: 3.18rem;
   position: relative;
-  width: 17.1rem; /* logo is 1299 × 228 */
+  transition: color var(--dur-color) var(--ease-expo-out);
+  width: 17.1rem; /* logo is 225.6 × 42 */
 }
 
 @media (min-width: 1024px) {
   .header-logo__link {
-    height: 2.2vw;
+    height: 2.333vw;
     width: 12.53vw;
   }
 }
 
-.header-logo__img {
-  display: block;
+.header-logo__mark {
   height: 100%;
-  inset: 0;
-  object-fit: contain;
-  position: absolute;
-  transition: opacity 0.6s var(--ease-expo-out);
+  transition: opacity 0.35s var(--ease-expo-out);
   width: 100%;
 }
 
-.header-logo__img--ink {
+/* While the hero holds the logo, the header copy waits (the open menu always shows it). */
+.header-logo--handoff .header-logo__mark {
   opacity: 0;
 }
 
-.header--dark:not(.header--nav-open) .header-logo__img--paper {
-  opacity: 0;
-}
-
-.header--dark:not(.header--nav-open) .header-logo__img--ink {
+.header--nav-open .header-logo--handoff .header-logo__mark {
   opacity: 1;
 }
 
-.header--nav-open .header-logo__img--paper {
-  filter: brightness(0);
+.header--dark .header-logo__link,
+.header--nav-open .header-logo__link {
+  color: var(--c-ink);
+}
+
+/* The open menu is a signal-yellow panel: invert the Lab box so it stays visible. */
+.header--nav-open .header-logo__mark :deep(.brand-logo__box) {
+  fill: var(--c-ink);
+}
+
+.header--nav-open .header-logo__mark :deep(.brand-logo__lab) {
+  fill: var(--c-signal);
 }
 
 .dot {
@@ -486,5 +515,89 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .link.router-link-exact-active .dot {
   color: var(--c-ink);
   transform: scale(1);
+}
+
+/* ── Desktop nav bar ─────────────────────────────────────────────────────── */
+.desk-nav {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .nav-toggle,
+  .nav {
+    display: none;
+  }
+
+  .desk-nav {
+    align-items: center;
+    align-self: start;
+    column-gap: 2.2vw;
+    display: flex;
+    grid-column: 5 / -1;
+    height: 2.333vw; /* same row height as the logo */
+    justify-content: flex-end;
+    padding-right: 0.8vw;
+    position: relative;
+    z-index: var(--z-header);
+  }
+}
+
+.desk-nav__list {
+  align-items: center;
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.desk-nav__item {
+  align-items: center;
+  display: flex;
+}
+
+.desk-nav__link {
+  font-size: clamp(1.2rem, 0.75vw, 1.5rem);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.desk-nav__link {
+  padding: 0.6rem 0;
+}
+
+.desk-nav__link.link--has-dot {
+  column-gap: 0.5vw;
+}
+
+/* Current page keeps its signal dot; others show it on hover. */
+.desk-nav__link .dot {
+  color: var(--c-signal);
+}
+
+.desk-nav__link--active .dot,
+.desk-nav__link:hover .dot,
+.desk-nav__link:focus-visible .dot {
+  color: var(--c-signal);
+  transform: scale(1);
+}
+
+.desk-nav__slash {
+  font-style: normal;
+  font-weight: 300;
+  margin: 0 1.1vw;
+  opacity: 0.4;
+}
+
+.dot--6 {
+  height: 0.6rem;
+  width: 0.6rem;
+}
+
+/* Phone menu: closed links stay out of the keyboard tab order. */
+.nav:not(.nav--open) {
+  transition: transform 0.8s var(--ease-in-out-hard), visibility 0s linear 0.8s;
+  visibility: hidden;
 }
 </style>

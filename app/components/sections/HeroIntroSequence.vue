@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type gsapType from 'gsap'
 import { registerVideo, unregisterVideo } from '~/utils/video-manager'
+import { heroLogoRect, LOGO_FLIP, LOGO_GLYPHS, LOGO_VIEWBOX, type LogoPart } from '~/data/brand-logo'
 
 const ParticleWordmark = defineAsyncComponent(() => import('~/components/ui/ParticleWordmark.vue'))
 
@@ -16,25 +17,26 @@ const skipIntroOnNav = import.meta.client && initialHomeHandled.value
 const sectionRef = ref<HTMLElement | null>(null)
 const stickyRef = ref<HTMLElement | null>(null)
 const overlayRef = ref<HTMLElement | null>(null)
-const measureSvgRef = ref<SVGTextElement | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const titleRef = ref<HTMLElement | null>(null)
 
 interface IntroGlyph {
-  char: string
+  part: LogoPart
+  d: string
+  /** translate() of the path in logo space */
+  t: string
+  /** horizontal extent on screen, for the liquid wave */
   x: number
-  y: number
   w: number
-  strokeRef?: SVGTextElement | null
-  glowRef?: SVGTextElement | null
+  strokeRef?: SVGPathElement | null
+  glowRef?: SVGPathElement | null
   waveRef?: SVGPathElement | null
 }
 
 const introGlyphs = ref<IntroGlyph[]>([])
 const introViewBox = ref('0 0 1440 900')
-const introFontSize = ref(180)
-const introScaleTransform = ref('')
-const introBaselineY = ref(450)
+const introLogoTransform = ref('')
+const introStrokeWidth = ref(1)
 const introBandTop = ref(300)
 const introBandHeight = ref(300)
 const isIntroReady = ref(false)
@@ -44,7 +46,23 @@ const isVideoRevealed = ref(skipIntroOnNav)
 const isHeroLiquidReady = ref(false)
 const isHeroActive = ref(true)
 const isVideoPaused = ref(false)
-const evaporateProgress = ref(0)
+// Scroll progress is pushed straight into the particle canvas (not reactive),
+// so scrolling does not re-render this component every frame.
+let evaporateProgress = 0
+const particleRef = ref<{ setEvaporate: (v: number) => void } | null>(null)
+
+/** Scroll progress at which the hero logo has flown into the header (ParticleWordmark FLY_END). */
+const LOGO_HANDOFF_AT = 0.57
+// True while the logo is on the hero stage: the header hides its own copy until the hand-off.
+const logoInHero = useState<boolean>('brand-logo-in-hero', () => false)
+const setEvaporate = (p: number) => {
+  evaporateProgress = p
+  particleRef.value?.setEvaporate(p)
+  const inHero = p < LOGO_HANDOFF_AT
+  if (logoInHero.value !== inHero) logoInHero.value = inHero
+}
+// The canvas mounts after the intro: give it the current progress.
+watch(particleRef, (pw) => pw?.setEvaporate(evaporateProgress))
 
 const heroPosterSrc = '/media/video/vid-home-hero-poster.webp'
 const isMobileViewport = ref(false)
@@ -158,6 +176,7 @@ const skipIntro = () => {
 onMounted(async () => {
   if (!import.meta.client) return
   setTheme('light')
+  logoInHero.value = evaporateProgress < LOGO_HANDOFF_AT
   isMobileViewport.value = window.innerWidth < 1024
   heroTierReady.value = true
   if (videoRef.value) registerVideo(videoRef.value, 'ambient')
@@ -187,72 +206,27 @@ onMounted(async () => {
     window.removeEventListener('touchmove', onTouchMove)
   }
 
-  // Wait briefly for Inter Variable display font so SVG glyphs match ParticleWordmark 1:1
-  await Promise.race([
-    document.fonts?.load('900 180px "Inter Variable"').catch(() => {}),
-    new Promise((resolve) => setTimeout(resolve, 450)),
-  ])
-  if (finished) return
-
   const rect = overlay.getBoundingClientRect()
   const w = Math.max(1, Math.round(rect.width))
   const h = Math.max(1, Math.round(rect.height))
-  const cs = getComputedStyle(overlay)
-  const family = cs.fontFamily || '"Inter Variable", Inter, sans-serif'
-  const parsedSize = Math.min(w * 0.18, h * 0.3)
-  const scaleY = 1.06
-  const letterSpacingEm = -0.055
-
-  // Measure exact width with Canvas 2D so fontSize matches ParticleWordmark identically
-  const off = document.createElement('canvas')
-  const octx = off.getContext('2d')
-  if (!octx) {
-    finishIntro()
-    return
-  }
-  const setFont = (c: CanvasRenderingContext2D, px: number) => {
-    c.font = `900 ${px}px ${family}`
-    if ('letterSpacing' in c) {
-      ;(c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${letterSpacingEm * px}px`
-    }
-  }
-  setFont(octx, 100)
-  const w100 = Math.max(1, octx.measureText('BOREDLAB').width)
-  const fontSize = Math.max(18, Math.min(parsedSize, (w * 0.96 * 100) / w100))
-
-  setFont(octx, fontSize)
-  const metrics = octx.measureText('BOREDLAB')
-  const asc = metrics.actualBoundingBoxAscent || fontSize * 0.72
-  const desc = metrics.actualBoundingBoxDescent || 0
-  const baseline = h * 0.5 + (asc - desc) / 2
+  const lr = heroLogoRect(w, h)
+  const fontSize = lr.height
 
   introViewBox.value = `0 0 ${w} ${h}`
-  introFontSize.value = fontSize
-  introBaselineY.value = baseline
-  introScaleTransform.value = `translate(0, ${h / 2}) scale(1, ${scaleY}) translate(0, ${-h / 2})`
-  introBandTop.value = Math.max(0, Math.floor(baseline - asc - fontSize * 0.12))
-  introBandHeight.value = Math.ceil(asc + desc + fontSize * 0.24)
+  introLogoTransform.value =
+    `translate(${lr.x - LOGO_VIEWBOX.x * lr.scale} ${lr.y - LOGO_VIEWBOX.y * lr.scale}) scale(${lr.scale}) ${LOGO_FLIP}`
+  // Stroke widths are set in logo units so they render at a fixed screen size.
+  introStrokeWidth.value = 1 / lr.scale
+  introBandTop.value = Math.floor(lr.y - fontSize * 0.12)
+  introBandHeight.value = Math.ceil(fontSize * 1.24)
 
-  await nextTick()
-  const measureEl = measureSvgRef.value
-  if (!measureEl) {
-    finishIntro()
-    return
-  }
-
-  const word = 'BOREDLAB'
-  const items: IntroGlyph[] = []
-  for (let i = 0; i < word.length; i++) {
-    const start = measureEl.getStartPositionOfChar(i)
-    const end = measureEl.getEndPositionOfChar(i)
-    items.push({
-      char: word[i]!,
-      x: start.x,
-      y: baseline,
-      w: Math.max(4, end.x - start.x),
-    })
-  }
-  introGlyphs.value = items
+  introGlyphs.value = LOGO_GLYPHS.map((g) => ({
+    part: g.part,
+    d: g.d,
+    t: `translate(${g.tx} ${g.ty})`,
+    x: lr.x + (g.x0 - LOGO_VIEWBOX.x) * lr.scale,
+    w: Math.max(4, (g.x1 - g.x0) * lr.scale),
+  }))
   isIntroReady.value = true
   await nextTick()
 
@@ -261,9 +235,12 @@ onMounted(async () => {
   })
   introTl = tl
 
-  const dashLen = Math.round(fontSize * 4.8)
-  const tipLen = Math.max(20, Math.round(fontSize * 0.36))
-  const stagger = 0.11
+  // Dash lengths are in each path's own units (the logo's), measured per outline,
+  // so a stroke stays hidden until its turn and then draws as one continuous line.
+  const toLocal = 1 / lr.scale
+  const tipLen = Math.max(20, Math.round(fontSize * 0.36)) * toLocal
+  // 12 shapes over the same span as the old 8-letter wordmark (0.11s apart).
+  const stagger = (0.11 * 7) / Math.max(1, introGlyphs.value.length - 1)
   const waveTop = introBandTop.value - fontSize * 0.08
   const waveBottom = introBandTop.value + introBandHeight.value + fontSize * 0.08
 
@@ -272,8 +249,11 @@ onMounted(async () => {
   introGlyphs.value.forEach((g, idx) => {
     const startAt = 0.12 + idx * stagger
 
+    const dashLen = (g.strokeRef ?? g.glowRef)?.getTotalLength() ?? 1
+
     if (g.strokeRef) {
-      gsap.set(g.strokeRef, { strokeDasharray: dashLen, strokeDashoffset: dashLen, opacity: 1 })
+      gsap.set(g.strokeRef, { strokeDasharray: `${dashLen} ${dashLen}`, strokeDashoffset: dashLen, opacity: 0 })
+      tl.set(g.strokeRef, { opacity: 1 }, startAt)
       tl.to(
         g.strokeRef,
         {
@@ -296,10 +276,11 @@ onMounted(async () => {
 
     if (g.glowRef) {
       gsap.set(g.glowRef, {
-        strokeDasharray: `${tipLen} ${dashLen}`,
+        strokeDasharray: `${tipLen} ${dashLen * 2}`,
         strokeDashoffset: tipLen,
-        opacity: 1,
+        opacity: 0,
       })
+      tl.set(g.glowRef, { opacity: 1 }, startAt)
       tl.to(
         g.glowRef,
         {
@@ -369,10 +350,10 @@ useScrollTrigger(
           end: 'bottom bottom',
           scrub: true,
           onUpdate: (self) => {
-            evaporateProgress.value = Math.min(1, Math.max(0, self.progress / 0.92))
+            setEvaporate(Math.min(1, Math.max(0, self.progress / 0.92)))
           },
           onLeave: () => {
-            evaporateProgress.value = 1
+            setEvaporate(1)
             isHeroActive.value = false
             videoRef.value?.pause()
           },
@@ -413,6 +394,7 @@ onBeforeUnmount(() => {
 })
 
 onUnmounted(() => {
+  logoInHero.value = false
   introTl?.kill()
   introTl = null
   unlockScroll()
@@ -458,16 +440,17 @@ onUnmounted(() => {
           ref="titleRef"
           class="hero-title hero-title--main"
           :class="{ 'hero-title--liquid': isHeroLiquidReady, 'hero-title--visible': isVideoRevealed }"
-          aria-label="BOREDLAB"
         >
-          BOREDLAB
+          <span class="visually-hidden">The Bored Lab</span>
+          <BrandLogo class="hero-title__logo" aria-hidden="true" />
         </h1>
         <ParticleWordmark
           v-if="isVideoRevealed"
-          text="BOREDLAB"
+          logo
+          fly-to=".header-logo__mark"
           color="#f4f1ea"
           accent-color="#fec52d"
-          :evaporate="evaporateProgress"
+          ref="particleRef"
           @ready="isHeroLiquidReady = true"
         />
 
@@ -496,28 +479,24 @@ onUnmounted(() => {
         >
           <defs>
             <filter id="intro-pen-glow" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feGaussianBlur :stdDeviation="3 * introStrokeWidth" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
 
+            <!-- Hides the inner half of each outline (outer-only stroke); Lab letters sit inside the box, so they are not masked. -->
             <mask id="intro-outer-mask" maskUnits="userSpaceOnUse">
               <rect x="-1000" y="-1000" width="6000" height="4000" fill="white" />
-              <g :transform="introScaleTransform">
-                <text
-                  v-for="(g, i) in introGlyphs"
+              <g :transform="introLogoTransform">
+                <path
+                  v-for="(g, i) in introGlyphs.filter((x) => x.part !== 'lab')"
                   :key="`mk-${i}`"
-                  :x="g.x"
-                  :y="g.y"
-                  class="particle-intro__glyph"
+                  :transform="g.t"
+                  :d="g.d"
                   fill="black"
-                  stroke="none"
-                  :style="{ fontSize: `${introFontSize}px` }"
-                >
-                  {{ g.char }}
-                </text>
+                />
               </g>
             </mask>
 
@@ -533,57 +512,43 @@ onUnmounted(() => {
             </clipPath>
           </defs>
 
-          <g :transform="introScaleTransform">
-            <text
-              ref="measureSvgRef"
-              x="50%"
-              :y="introBaselineY"
-              text-anchor="middle"
-              class="particle-intro__glyph particle-intro__measure"
-              :style="{ fontSize: `${introFontSize}px`, letterSpacing: `${-0.055 * introFontSize}px` }"
+          <template v-if="isIntroReady">
+            <!-- Liquid fill, shape by shape: paper word, signal box, ink Lab letters -->
+            <g
+              v-for="(g, i) in introGlyphs"
+              :key="`ig-fill-${i}`"
+              :clip-path="`url(#intro-liquid-clip-${i})`"
             >
-              BOREDLAB
-            </text>
-
-            <template v-if="isIntroReady">
-              <g mask="url(#intro-outer-mask)">
-                <g v-for="(g, i) in introGlyphs" :key="`ig-stroke-${i}`">
-                  <text
-                    :ref="(el) => { if (g) g.strokeRef = el as SVGTextElement | null }"
-                    :x="g.x"
-                    :y="g.y"
-                    class="particle-intro__glyph particle-intro__outline"
-                    :style="{ fontSize: `${introFontSize}px` }"
-                  >
-                    {{ g.char }}
-                  </text>
-
-                  <text
-                    :ref="(el) => { if (g) g.glowRef = el as SVGTextElement | null }"
-                    :x="g.x"
-                    :y="g.y"
-                    class="particle-intro__glyph particle-intro__glow"
-                    filter="url(#intro-pen-glow)"
-                    :style="{ fontSize: `${introFontSize}px` }"
-                  >
-                    {{ g.char }}
-                  </text>
-                </g>
+              <g :transform="introLogoTransform">
+                <path :transform="g.t" :d="g.d" :class="`particle-intro__fill particle-intro__fill--${g.part}`" />
               </g>
+            </g>
 
-              <g v-for="(g, i) in introGlyphs" :key="`ig-fill-${i}`">
-                <text
-                  :x="g.x"
-                  :y="g.y"
-                  class="particle-intro__glyph particle-intro__fill"
-                  :clip-path="`url(#intro-liquid-clip-${i})`"
-                  :style="{ fontSize: `${introFontSize}px` }"
-                >
-                  {{ g.char }}
-                </text>
+            <!-- Outline draw + pen-tip glow -->
+            <g v-for="masked in [true, false]" :key="`strokes-${masked}`" :mask="masked ? 'url(#intro-outer-mask)' : undefined">
+              <g :transform="introLogoTransform">
+                <template v-for="(g, i) in introGlyphs" :key="`ig-stroke-${i}`">
+                  <template v-if="(g.part !== 'lab') === masked">
+                    <path
+                      :ref="(el) => { if (g) g.strokeRef = el as SVGPathElement | null }"
+                      :transform="g.t"
+                      :d="g.d"
+                      class="particle-intro__outline"
+                      :style="{ strokeWidth: `${introStrokeWidth * 3.4}px` }"
+                    />
+                    <path
+                      :ref="(el) => { if (g) g.glowRef = el as SVGPathElement | null }"
+                      :transform="g.t"
+                      :d="g.d"
+                      class="particle-intro__glow"
+                      filter="url(#intro-pen-glow)"
+                      :style="{ strokeWidth: `${introStrokeWidth * 5}px` }"
+                    />
+                  </template>
+                </template>
               </g>
-            </template>
-          </g>
+            </g>
+          </template>
         </svg>
       </div>
     </div>
@@ -618,6 +583,7 @@ onUnmounted(() => {
 /* ── Live Hero Stage ─────────────────────────────────────────────────────── */
 .hero-stage {
   background-color: #000000;
+  container-type: size;
   height: 100%;
   inset: 0;
   overflow: hidden;
@@ -660,22 +626,32 @@ onUnmounted(() => {
 
 .hero-title {
   color: #f4f1ea;
-  font-family: var(--font-sans);
-  font-size: min(18vw, 30vh);
-  font-weight: 900;
   left: 50%;
-  letter-spacing: -0.055em;
-  line-height: 0.85;
+  margin: 0;
   opacity: 0;
   pointer-events: none;
   position: absolute;
-  text-transform: uppercase;
   top: 50%;
-  transform: translate(-50%, -50%) scaleY(1.06);
+  transform: translate(-50%, -50%);
   transition: opacity 0.45s ease;
   user-select: none;
-  white-space: nowrap;
   z-index: 4;
+}
+
+/* Same box as heroLogoRect(): at most 96% of the width and 30% of the height, like the old wordmark. */
+.hero-title__logo {
+  aspect-ratio: 225.6 / 42;
+  height: min(calc(96cqw / 5.3714), 30cqh);
+  width: auto;
+}
+
+.visually-hidden {
+  clip: rect(0 0 0 0);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .hero-title--visible {
@@ -704,25 +680,11 @@ onUnmounted(() => {
   width: 100%;
 }
 
-.particle-intro__glyph {
-  font-family: var(--font-sans);
-  font-weight: 900;
-  shape-rendering: geometricPrecision;
-  text-rendering: geometricPrecision;
-}
-
-.particle-intro__measure {
-  fill: transparent;
-  opacity: 0;
-  stroke: none;
-}
-
 .particle-intro__outline {
   fill: none;
   stroke: #f4f1ea;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 3.4px;
 }
 
 .particle-intro__glow {
@@ -730,12 +692,27 @@ onUnmounted(() => {
   stroke: #ffffff;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 5px;
+}
+
+.particle-intro__outline,
+.particle-intro__glow {
+  opacity: 0;
 }
 
 .particle-intro__fill {
-  fill: #f4f1ea;
   stroke: none;
+}
+
+.particle-intro__fill--word {
+  fill: #f4f1ea;
+}
+
+.particle-intro__fill--box {
+  fill: #fec52d;
+}
+
+.particle-intro__fill--lab {
+  fill: #0b0b0b;
 }
 
 /* ── Hero HUD ────────────────────────────────────────────────────────────── */
