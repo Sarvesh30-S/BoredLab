@@ -47,6 +47,7 @@ interface Particle {
 }
 
 let particles: Particle[] = []
+let solidOff: HTMLCanvasElement | null = null
 let width = 0
 let height = 0
 let dpr = 1
@@ -56,6 +57,8 @@ let inkBounds = { left: 0, right: 0, top: 0, bottom: 0 }
 
 let pointerX = -9999
 let pointerY = -9999
+let lastHoverX = -9999
+let lastHoverY = -9999
 let pointerActive = false
 let rafId = 0
 let evapRafId = 0
@@ -84,7 +87,7 @@ const buildParticles = () => {
 
   width = w
   height = h
-  dpr = Math.min(window.devicePixelRatio || 1, 1.25)
+  dpr = Math.min(window.devicePixelRatio || 1, 2)
   canvas.width = Math.max(1, Math.round(w * dpr))
   canvas.height = Math.max(1, Math.round(h * dpr))
   canvas.style.width = `${w}px`
@@ -129,6 +132,30 @@ const buildParticles = () => {
   octx.fillText(props.text, w / 2, baseline)
   octx.restore()
 
+  // Pre-render crisp solid bold text at full DPR for the resting state
+  const solid = document.createElement('canvas')
+  solid.width = canvas.width
+  solid.height = canvas.height
+  const sctx = solid.getContext('2d')
+  if (sctx) {
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    sctx.font = `${props.fontWeight} ${fontSize}px ${family}`
+    if ('letterSpacing' in sctx) {
+      ;(sctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing =
+        `${props.letterSpacingEm * fontSize}px`
+    }
+    sctx.save()
+    sctx.translate(0, h / 2)
+    sctx.scale(1, props.scaleY)
+    sctx.translate(0, -h / 2)
+    sctx.textAlign = 'center'
+    sctx.textBaseline = 'alphabetic'
+    sctx.fillStyle = props.color
+    sctx.fillText(props.text, w / 2, baseline)
+    sctx.restore()
+  }
+  solidOff = solid
+
   const textW = m.width
   const pad = fontSize * 0.25
   inkBounds = {
@@ -138,9 +165,9 @@ const buildParticles = () => {
     bottom: h / 2 + (baseline + desc - h / 2) * props.scaleY + pad,
   }
 
-  // Adaptive step targets ~6,500–8,000 fine micro-particles on desktop, ~1,500 on mobile
-  const step = w < 768 ? Math.max(4, Math.round(fontSize / 48)) : Math.max(3, Math.round(fontSize / 72))
-  particleSize = Math.max(1.6, step * 0.92)
+  // Adaptive step targets ~6,500–8,000 fine micro-particles on desktop, fine 2px grid on mobile
+  const step = w < 768 ? 2 : Math.max(3, Math.round(fontSize / 72))
+  particleSize = w < 768 ? 2.05 : Math.max(1.8, step * 1.02)
 
   const yStart = Math.max(0, Math.floor(inkBounds.top))
   const yEnd = Math.min(h - 1, Math.ceil(inkBounds.bottom))
@@ -207,12 +234,49 @@ const draw = () => {
 
   for (let b = 0; b < BUCKETS; b++) bucketIndices[b]!.length = 0
 
-  // Resting or hover-only state: batch into 5 color buckets (5 draw calls total)
+  // Resting state: render crisp solid bold typography; break into particles only on hover
   if (evap < 0.005) {
+    const hoverR = fontSize * 0.56
+    const hoverR2 = hoverR * hoverR
+    if (pointerActive) {
+      lastHoverX = pointerX
+      lastHoverY = pointerY
+    }
+    let anyActive = false
+
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i]!
-      const bi = p.disp <= 0.05 ? 0 : Math.min(BUCKETS - 1, 1 + Math.floor(Math.min(0.999, p.disp) * (BUCKETS - 1)))
-      bucketIndices[bi]!.push(i)
+      const dx = p.hx - lastHoverX
+      const dy = p.hy - lastHoverY
+      const inZone = lastHoverX > -9000 && dx * dx + dy * dy < hoverR2
+      if ((pointerActive && inZone) || p.disp > 0.025) {
+        anyActive = true
+        const bi =
+          p.disp <= 0.05
+            ? 0
+            : Math.min(BUCKETS - 1, 1 + Math.floor(Math.min(0.999, p.disp) * (BUCKETS - 1)))
+        bucketIndices[bi]!.push(i)
+      }
+    }
+
+    if (solidOff) {
+      ctx.drawImage(solidOff, 0, 0, width, height)
+    }
+
+    if (!anyActive) return
+
+    // Erase solid text completely (100% inside 0.88R) wherever particles are active so zero ghosting shows behind
+    if (solidOff && lastHoverX > -9000) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-out'
+      const grad = ctx.createRadialGradient(lastHoverX, lastHoverY, hoverR * 0.86, lastHoverX, lastHoverY, hoverR)
+      grad.addColorStop(0, 'rgba(0, 0, 0, 1)')
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = grad
+      ctx.beginPath()
+      ctx.arc(lastHoverX, lastHoverY, hoverR, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
     }
 
     for (let b = 0; b < BUCKETS; b++) {

@@ -96,7 +96,10 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     let lastKnownScrollY = 0
     const updateScrollRecord = () => {
-      if (!document.documentElement.classList.contains('is-preloading')) {
+      if (
+        !document.documentElement.classList.contains('is-preloading') &&
+        !document.documentElement.classList.contains('is-intro-active')
+      ) {
         lastKnownScrollY = Math.round(window.scrollY)
       }
     }

@@ -8,8 +8,19 @@ const { reducedMotion } = useReducedMotion()
 const nuxtApp = useNuxtApp()
 const reloadScrollY = useState<number | null>('reload:scroll-y', () => null)
 const heroBuffered = useState<boolean>('boredlab-hero-buffered', () => false)
+const introDoneState = useState<boolean>('boredlab-intro-done', () => false)
+const initialHomeHandled = useState<boolean>('boredlab-initial-home-handled', () => false)
 const showDotGrid = ref(false)
 let dotGridTimer = 0
+
+if (import.meta.client) {
+  const router = useRouter()
+  router.afterEach((_to, from) => {
+    if (from.matched.length) {
+      initialHomeHandled.value = true
+    }
+  })
+}
 
 const scheduleDotGrid = () => {
   if (!import.meta.client || showDotGrid.value) return
@@ -35,11 +46,11 @@ onUnmounted(() => {
 })
 
 watch(
-  isDone,
-  async (done) => {
+  [isDone, introDoneState, isHome],
+  async ([done, introDone, home]) => {
     if (!done || !import.meta.client) return
+    if (home && !introDone) return
     document.documentElement.classList.remove('is-preloading')
-    window.scrollTo(0, 0)
 
     const targetY = reloadScrollY.value
     reloadScrollY.value = null
@@ -51,8 +62,9 @@ watch(
         ;(nuxtApp.$ScrollTrigger as { refresh?: (safe?: boolean) => void } | undefined)?.refresh?.(true)
         if (targetY !== null) {
           scrollTo(targetY, {
-            duration: reducedMotion.value ? 0 : 1.0,
+            duration: reducedMotion.value ? 0 : 1.25,
             immediate: reducedMotion.value,
+            force: true,
           })
         }
       })

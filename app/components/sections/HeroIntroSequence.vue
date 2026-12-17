@@ -9,6 +9,9 @@ const { setTheme } = useHeaderTheme()
 const { stop: stopLenis, start: startLenis } = useLenis()
 const { reducedMotion } = useReducedMotion()
 const heroBuffered = useState<boolean>('boredlab-hero-buffered', () => false)
+const introDoneState = useState<boolean>('boredlab-intro-done', () => false)
+const initialHomeHandled = useState<boolean>('boredlab-initial-home-handled', () => false)
+const skipIntroOnNav = import.meta.client && initialHomeHandled.value
 
 const sectionRef = ref<HTMLElement | null>(null)
 const stickyRef = ref<HTMLElement | null>(null)
@@ -36,8 +39,8 @@ const introBandTop = ref(300)
 const introBandHeight = ref(300)
 const isIntroReady = ref(false)
 
-const isIntroDone = ref(false)
-const isVideoRevealed = ref(false)
+const isIntroDone = ref(skipIntroOnNav)
+const isVideoRevealed = ref(skipIntroOnNav)
 const isHeroLiquidReady = ref(false)
 const isHeroActive = ref(true)
 const isVideoPaused = ref(false)
@@ -137,8 +140,10 @@ const finishIntro = () => {
   isIntroDone.value = true
   isVideoRevealed.value = true
   heroBuffered.value = true
+  initialHomeHandled.value = true
   playVideo(!videoWarm)
   unlockScroll()
+  introDoneState.value = true
   removeListeners?.()
   removeListeners = null
 }
@@ -159,11 +164,13 @@ onMounted(async () => {
 
   const gsap = nuxtApp.$gsap as typeof gsapType | undefined
   const overlay = overlayRef.value
-  if (reducedMotion.value || !gsap || !overlay) {
+  if (skipIntroOnNav || reducedMotion.value || !gsap || !overlay) {
     finishIntro()
     return
   }
 
+  initialHomeHandled.value = true
+  introDoneState.value = false
   lockScroll()
 
   const onKey = (e: KeyboardEvent) => {
@@ -676,7 +683,8 @@ onUnmounted(() => {
 }
 
 .hero-title--liquid {
-  opacity: 0;
+  opacity: 0 !important;
+  visibility: hidden;
 }
 
 /* ── Pure Black Particle-Fill Intro ──────────────────────────────────────── */
