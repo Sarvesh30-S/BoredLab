@@ -2,7 +2,48 @@
 useHead({ title: 'Contact | The Bored Lab' })
 
 const { setTheme } = useHeaderTheme()
-onMounted(() => setTheme('dark'))
+const { scrollTo } = useLenis()
+const { reducedMotion } = useReducedMotion()
+const nuxtApp = useNuxtApp()
+
+let autoScrollTimer = 0
+let cancelledByUser = false
+let unhookTransition: (() => void) | null = null
+const cancelAutoScroll = () => {
+  cancelledByUser = true
+  window.clearTimeout(autoScrollTimer)
+}
+
+const scrollToFooter = () => {
+  if (cancelledByUser || !import.meta.client) return
+  const target = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  scrollTo(target, { duration: reducedMotion.value ? 0 : 1.4, force: true })
+}
+
+onMounted(() => {
+  setTheme('dark')
+  if (!import.meta.client) return
+  window.addEventListener('wheel', cancelAutoScroll, { passive: true, once: true })
+  window.addEventListener('touchstart', cancelAutoScroll, { passive: true, once: true })
+
+  const scheduleFooterScroll = () => {
+    window.clearTimeout(autoScrollTimer)
+    autoScrollTimer = window.setTimeout(scrollToFooter, reducedMotion.value ? 0 : 420)
+  }
+
+  unhookTransition = nuxtApp.hook('page:transition:finish', scheduleFooterScroll)
+  scheduleFooterScroll()
+})
+
+onBeforeUnmount(() => {
+  window.clearTimeout(autoScrollTimer)
+  unhookTransition?.()
+  unhookTransition = null
+  if (import.meta.client) {
+    window.removeEventListener('wheel', cancelAutoScroll)
+    window.removeEventListener('touchstart', cancelAutoScroll)
+  }
+})
 
 const EMAIL = 'monu@theboredmonkey.com'
 const PHONE_LABEL = '+91 9004254057'

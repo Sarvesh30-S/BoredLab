@@ -163,8 +163,6 @@ useScrollTrigger(
         </li>
       </ul>
     </section>
-
-    <SiteFooter />
   </main>
 </template>
 

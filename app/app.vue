@@ -83,7 +83,7 @@ watch(
         :stretch="0.5"
         :glow="0.45"
         :fade="0.15"
-        :opacity="0.85"
+        :opacity="0.45"
         :intro="true"
       />
     </div>

@@ -13,18 +13,35 @@ const heroBuffered = useState<boolean>('boredlab-hero-buffered', () => false)
 const sectionRef = ref<HTMLElement | null>(null)
 const stickyRef = ref<HTMLElement | null>(null)
 const overlayRef = ref<HTMLElement | null>(null)
-const introCanvasRef = ref<HTMLCanvasElement | null>(null)
+const measureSvgRef = ref<SVGTextElement | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const titleRef = ref<HTMLElement | null>(null)
 
-const isIntroPlaying = ref(false)
+interface IntroGlyph {
+  char: string
+  x: number
+  y: number
+  w: number
+  strokeRef?: SVGTextElement | null
+  glowRef?: SVGTextElement | null
+  waveRef?: SVGPathElement | null
+}
+
+const introGlyphs = ref<IntroGlyph[]>([])
+const introViewBox = ref('0 0 1440 900')
+const introFontSize = ref(180)
+const introScaleTransform = ref('')
+const introBaselineY = ref(450)
+const introBandTop = ref(300)
+const introBandHeight = ref(300)
+const isIntroReady = ref(false)
+
 const isIntroDone = ref(false)
 const isVideoRevealed = ref(false)
 const isHeroLiquidReady = ref(false)
 const isHeroActive = ref(true)
 const isVideoPaused = ref(false)
 const evaporateProgress = ref(0)
-const loadPct = ref(0)
 
 const heroPosterSrc = '/media/video/vid-home-hero-poster.webp'
 const isMobileViewport = ref(false)
@@ -117,11 +134,9 @@ const unlockScroll = () => {
 const finishIntro = () => {
   if (finished) return
   finished = true
-  isIntroPlaying.value = false
   isIntroDone.value = true
   isVideoRevealed.value = true
   heroBuffered.value = true
-  loadPct.value = 100
   playVideo(!videoWarm)
   unlockScroll()
   removeListeners?.()
@@ -143,14 +158,12 @@ onMounted(async () => {
   if (videoRef.value) registerVideo(videoRef.value, 'ambient')
 
   const gsap = nuxtApp.$gsap as typeof gsapType | undefined
-  const canvas = introCanvasRef.value
   const overlay = overlayRef.value
-  if (reducedMotion.value || !gsap || !canvas || !overlay) {
+  if (reducedMotion.value || !gsap || !overlay) {
     finishIntro()
     return
   }
 
-  isIntroPlaying.value = true
   lockScroll()
 
   const onKey = (e: KeyboardEvent) => {
@@ -167,7 +180,7 @@ onMounted(async () => {
     window.removeEventListener('touchmove', onTouchMove)
   }
 
-  // Wait briefly for Inter Variable display font so the white border & particles match ParticleWordmark
+  // Wait briefly for Inter Variable display font so SVG glyphs match ParticleWordmark 1:1
   await Promise.race([
     document.fonts?.load('900 180px "Inter Variable"').catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, 450)),
@@ -177,38 +190,25 @@ onMounted(async () => {
   const rect = overlay.getBoundingClientRect()
   const w = Math.max(1, Math.round(rect.width))
   const h = Math.max(1, Math.round(rect.height))
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
-  canvas.width = Math.round(w * dpr)
-  canvas.height = Math.round(h * dpr)
-
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    finishIntro()
-    return
-  }
-
   const cs = getComputedStyle(overlay)
   const family = cs.fontFamily || '"Inter Variable", Inter, sans-serif'
   const parsedSize = Math.min(w * 0.18, h * 0.3)
   const scaleY = 1.06
   const letterSpacingEm = -0.055
 
+  // Measure exact width with Canvas 2D so fontSize matches ParticleWordmark identically
   const off = document.createElement('canvas')
-  off.width = w
-  off.height = h
-  const octx = off.getContext('2d', { willReadFrequently: true })
+  const octx = off.getContext('2d')
   if (!octx) {
     finishIntro()
     return
   }
-
   const setFont = (c: CanvasRenderingContext2D, px: number) => {
     c.font = `900 ${px}px ${family}`
     if ('letterSpacing' in c) {
       ;(c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${letterSpacingEm * px}px`
     }
   }
-
   setFont(octx, 100)
   const w100 = Math.max(1, octx.measureText('BOREDLAB').width)
   const fontSize = Math.max(18, Math.min(parsedSize, (w * 0.96 * 100) / w100))
@@ -219,237 +219,115 @@ onMounted(async () => {
   const desc = metrics.actualBoundingBoxDescent || 0
   const baseline = h * 0.5 + (asc - desc) / 2
 
-  octx.save()
-  octx.translate(0, h / 2)
-  octx.scale(1, scaleY)
-  octx.translate(0, -h / 2)
-  octx.textAlign = 'center'
-  octx.textBaseline = 'alphabetic'
-  octx.fillStyle = '#fff'
-  octx.fillText('BOREDLAB', w / 2, baseline)
-  octx.restore()
+  introViewBox.value = `0 0 ${w} ${h}`
+  introFontSize.value = fontSize
+  introBaselineY.value = baseline
+  introScaleTransform.value = `translate(0, ${h / 2}) scale(1, ${scaleY}) translate(0, ${-h / 2})`
+  introBandTop.value = Math.max(0, Math.floor(baseline - asc - fontSize * 0.12))
+  introBandHeight.value = Math.ceil(asc + desc + fontSize * 0.24)
 
-  const step = Math.max(4, Math.round(fontSize / 34))
-  const pSize = Math.max(2, step * 0.62)
-
-  // Clean outer-only border matching ParticleWordmark (punches out overlapping glyph interiors)
-  const borderOff = document.createElement('canvas')
-  borderOff.width = w
-  borderOff.height = h
-  const bctx = borderOff.getContext('2d')
-  if (bctx) {
-    bctx.save()
-    bctx.translate(0, h / 2)
-    bctx.scale(1, scaleY)
-    bctx.translate(0, -h / 2)
-    setFont(bctx, fontSize)
-    bctx.textAlign = 'center'
-    bctx.textBaseline = 'alphabetic'
-    bctx.lineJoin = 'round'
-    bctx.lineWidth = Math.max(2.4, fontSize * 0.015)
-    bctx.strokeStyle = '#f4f1ea'
-    bctx.strokeText('BOREDLAB', w / 2, baseline)
-    bctx.globalCompositeOperation = 'destination-out'
-    bctx.fillStyle = '#fff'
-    bctx.fillText('BOREDLAB', w / 2, baseline)
-    bctx.restore()
+  await nextTick()
+  const measureEl = measureSvgRef.value
+  if (!measureEl) {
+    finishIntro()
+    return
   }
-
-  const letterTop = h / 2 + (baseline - asc - h / 2) * scaleY
-  const letterBottom = h / 2 + (baseline + desc - h / 2) * scaleY
-  const bandTop = Math.max(0, Math.floor(letterTop - 2))
-  const bandBottom = Math.min(h, Math.ceil(letterBottom + 2))
-  const bandHeight = Math.max(1, bandBottom - bandTop)
-  // Read only the tight wordmark band instead of the full viewport canvas
-  const imgData = octx.getImageData(0, bandTop, w, bandHeight).data
 
   const word = 'BOREDLAB'
-  const wTotal = Math.max(1, metrics.width)
-  const wordLeft = w / 2 - wTotal / 2
-  const glyphBoxes: Array<{ x0: number; x1: number }> = []
+  const items: IntroGlyph[] = []
   for (let i = 0; i < word.length; i++) {
-    const preW = i === 0 ? 0 : octx.measureText(word.slice(0, i)).width
-    const nextW = octx.measureText(word.slice(0, i + 1)).width
-    const x0 = i === 0 ? wordLeft - fontSize * 0.08 : wordLeft + preW
-    const x1 = i === word.length - 1 ? wordLeft + wTotal + fontSize * 0.08 : wordLeft + nextW
-    glyphBoxes.push({ x0, x1 })
+    const start = measureEl.getStartPositionOfChar(i)
+    const end = measureEl.getEndPositionOfChar(i)
+    items.push({
+      char: word[i]!,
+      x: start.x,
+      y: baseline,
+      w: Math.max(4, end.x - start.x),
+    })
   }
+  introGlyphs.value = items
+  isIntroReady.value = true
+  await nextTick()
 
-  // Pre-render one radial glow sprite once instead of calling createRadialGradient 8x per frame
-  const beamW = Math.max(12, Math.round(w * 0.016))
-  const glowSprite = document.createElement('canvas')
-  glowSprite.width = beamW * 2
-  glowSprite.height = 64
-  const gctx = glowSprite.getContext('2d')
-  if (gctx) {
-    const grad = gctx.createRadialGradient(beamW, 32, 0, beamW, 32, beamW)
-    grad.addColorStop(0, 'rgba(254, 197, 45, 0.78)')
-    grad.addColorStop(1, 'rgba(254, 197, 45, 0)')
-    gctx.fillStyle = grad
-    gctx.fillRect(0, 0, glowSprite.width, glowSprite.height)
-  }
-
-  interface IntroDot {
-    tx: number
-    ty: number
-    delay: number
-  }
-  const letterHeight = Math.max(1, letterBottom - letterTop)
-  const scanStartX = Math.max(0, Math.floor(glyphBoxes[0]!.x0))
-  const scanEndX = Math.min(w, Math.ceil(glyphBoxes[glyphBoxes.length - 1]!.x1))
-  const dots: IntroDot[] = []
-  for (let row = 0; row < bandHeight; row += step) {
-    const y = bandTop + row
-    const localY = Math.min(1, Math.max(0, (y - letterTop) / letterHeight))
-    const rowOffset = row * w
-    let gi = 0
-    for (let x = scanStartX; x < scanEndX; x += step) {
-      if (imgData[(rowOffset + x) * 4 + 3]! > 128) {
-        while (gi < glyphBoxes.length - 1 && x > glyphBoxes[gi]!.x1) gi++
-        const g = glyphBoxes[gi]!
-        const localX = Math.min(1, Math.max(0, (x - g.x0) / Math.max(1, g.x1 - g.x0)))
-        dots.push({
-          tx: x,
-          ty: y,
-          // System-matrix compile: every letter generates its particles simultaneously
-          delay: localY * 0.36 + localX * 0.22 + Math.random() * 0.22,
-        })
-      }
-    }
-  }
-
-  const AMBER_STYLES = [
-    'rgba(254, 197, 45, 0.35)',
-    'rgba(254, 197, 45, 0.65)',
-    'rgba(254, 197, 45, 0.9)',
-    'rgba(254, 197, 45, 1)',
-  ] as const
-  const WHITE_STYLES = [
-    'rgba(244, 241, 234, 0.6)',
-    'rgba(244, 241, 234, 0.82)',
-    'rgba(244, 241, 234, 1)',
-  ] as const
-
-  const drawFrame = (borderProg: number, fillProg: number, borderAlpha: number) => {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-
-    // 1. Simultaneous per-letter border generation (each letter boots into the system in parallel)
-    if (borderProg > 0.005 && borderAlpha > 0.01) {
-      ctx.save()
-      ctx.beginPath()
-      for (let i = 0; i < glyphBoxes.length; i++) {
-        const g = glyphBoxes[i]!
-        const gw = Math.max(0, (g.x1 - g.x0) * borderProg)
-        ctx.rect(g.x0, 0, gw, h)
-      }
-      ctx.clip()
-
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.globalAlpha = borderAlpha
-      ctx.drawImage(borderOff, 0, 0, canvas.width, canvas.height)
-
-      // Subtle #fec52d system scan crest on each letter's advancing border edge
-      if (borderProg < 0.995) {
-        ctx.globalCompositeOperation = 'source-atop'
-        const spriteW = beamW * 2 * dpr
-        const spriteTop = bandTop * dpr
-        const spriteH = bandHeight * dpr
-        for (let i = 0; i < glyphBoxes.length; i++) {
-          const g = glyphBoxes[i]!
-          const edgeX = (g.x0 + (g.x1 - g.x0) * borderProg) * dpr
-          ctx.drawImage(glowSprite, edgeX - spriteW * 0.5, spriteTop, spriteW, spriteH)
-        }
-      }
-      ctx.restore()
-    }
-
-    // 2. Particles generate IN PLACE inside the completed border (no throwing or falling)
-    if (fillProg > 0.001) {
-      const popSpan = 0.26
-      const head = fillProg * (0.8 + popSpan)
-      let lastStyle = ''
-      for (let i = 0; i < dots.length; i++) {
-        const d = dots[i]!
-        const t = (head - d.delay) / popSpan
-        if (t <= 0) continue
-        const clampedT = t >= 1 ? 1 : t
-
-        // Crisp pop-in overshoot at target pixel (0 -> 1.35 -> 1.0)
-        const s = clampedT < 0.65 ? (clampedT / 0.65) * 1.35 : 1.35 - ((clampedT - 0.65) / 0.35) * 0.35
-        const size = pSize * s
-        let style: string
-        if (clampedT < 0.72) {
-          const idx = clampedT < 0.25 ? 0 : clampedT < 0.45 ? 1 : clampedT < 0.62 ? 2 : 3
-          style = AMBER_STYLES[idx]!
-        } else {
-          const idx = clampedT < 0.84 ? 0 : clampedT < 0.95 ? 1 : 2
-          style = WHITE_STYLES[idx]!
-        }
-        if (style !== lastStyle) {
-          ctx.fillStyle = style
-          lastStyle = style
-        }
-        ctx.fillRect(d.tx - size * 0.5, d.ty - size * 0.5, size, size)
-      }
-    }
-  }
-
-  // Start pure black: no logo, nothing
-  drawFrame(0, 0, 1)
-
-  const state = { borderProg: 0, fill: 0, borderAlpha: 1, pct: 0 }
   const tl = gsap.timeline({
     onComplete: finishIntro,
   })
   introTl = tl
 
-  // 0.0 -> 0.08s: Pure black beat (no logo, nothing)
-  // 0.08 -> 0.78s: White BOREDLAB border generates simultaneously across every letter
-  tl.to(
-    state,
-    {
-      borderProg: 1,
-      pct: 50,
-      duration: 0.7,
-      ease: 'power2.inOut',
-      onUpdate: () => {
-        loadPct.value = Math.round(state.pct)
-        drawFrame(state.borderProg, state.fill, state.borderAlpha)
-      },
-    },
-    0.08,
-  )
+  const dashLen = Math.round(fontSize * 4.8)
+  const tipLen = Math.max(20, Math.round(fontSize * 0.36))
+  const stagger = 0.11
+  const waveTop = introBandTop.value - fontSize * 0.08
+  const waveBottom = introBandTop.value + introBandHeight.value + fontSize * 0.08
 
-  tl.call(warmHeroVideo, undefined, 0.3)
+  // 0.0 -> 0.12s: Pure black beat (no logo, nothing)
+  // 0.12s+: Slower sequential outer-only SVG outline draw + white pen-tip glow + bottom-up liquid fill
+  introGlyphs.value.forEach((g, idx) => {
+    const startAt = 0.12 + idx * stagger
 
-  // 0.78 -> 1.42s: After border is completely generated, particles materialize in-place inside every letter
-  tl.to(
-    state,
-    {
-      fill: 1,
-      pct: 100,
-      duration: 0.64,
-      ease: 'power2.out',
-      onUpdate: () => {
-        loadPct.value = Math.round(state.pct)
-        drawFrame(state.borderProg, state.fill, state.borderAlpha)
-      },
-    },
-    0.78,
-  )
+    if (g.strokeRef) {
+      gsap.set(g.strokeRef, { strokeDasharray: dashLen, strokeDashoffset: dashLen, opacity: 1 })
+      tl.to(
+        g.strokeRef,
+        {
+          strokeDashoffset: 0,
+          duration: 0.78,
+          ease: 'power2.inOut',
+        },
+        startAt,
+      )
+      tl.to(
+        g.strokeRef,
+        {
+          opacity: 0,
+          duration: 0.3,
+          ease: 'power1.out',
+        },
+        2.28,
+      )
+    }
 
-  // 1.42 -> 1.85s: Border fades away and main hero + header appear seamlessly
-  tl.to(
-    state,
-    {
-      borderAlpha: 0,
-      duration: 0.28,
-      ease: 'power2.out',
-      onUpdate: () => drawFrame(state.borderProg, state.fill, state.borderAlpha),
-    },
-    1.42,
-  )
+    if (g.glowRef) {
+      gsap.set(g.glowRef, {
+        strokeDasharray: `${tipLen} ${dashLen}`,
+        strokeDashoffset: tipLen,
+        opacity: 1,
+      })
+      tl.to(
+        g.glowRef,
+        {
+          strokeDashoffset: -dashLen,
+          duration: 0.78,
+          ease: 'power2.inOut',
+        },
+        startAt,
+      )
+      tl.to(
+        g.glowRef,
+        {
+          opacity: 0,
+          duration: 0.22,
+          ease: 'power1.out',
+        },
+        startAt + 0.6,
+      )
+    }
+
+    if (g.waveRef) {
+      gsap.set(g.waveRef, { y: waveBottom })
+      tl.to(
+        g.waveRef,
+        {
+          y: waveTop,
+          duration: 0.82,
+          ease: 'power2.out',
+        },
+        startAt + 0.48,
+      )
+    }
+  })
+
+  tl.call(warmHeroVideo, undefined, 0.5)
 
   tl.call(
     () => {
@@ -458,17 +336,17 @@ onMounted(async () => {
       playVideo(!videoWarm)
     },
     undefined,
-    1.45,
+    2.35,
   )
 
   tl.to(
     overlay,
     {
       opacity: 0,
-      duration: 0.45,
+      duration: 0.55,
       ease: 'expo.out',
     },
-    1.5,
+    2.4,
   )
 })
 
@@ -601,22 +479,105 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Pure Black Intro: White BOREDLAB Border Filling Up With Particles -->
+      <!-- Pure Black Intro: Sequential Stroke Draw + #fec52d Pen-Tip Glow + Bottom-Up Liquid Fill -->
       <div v-if="!isIntroDone" ref="overlayRef" class="particle-intro">
-        <canvas ref="introCanvasRef" class="particle-intro__canvas" aria-hidden="true" />
+        <svg
+          class="particle-intro__svg"
+          :viewBox="introViewBox"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+        >
+          <defs>
+            <filter id="intro-pen-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
 
-        <div class="particle-intro__footer ed-label">
-          <span>BOREDLAB&reg; &mdash; {{ String(loadPct).padStart(3, '0') }}%</span>
-          <button
-            v-if="isIntroPlaying"
-            type="button"
-            class="intro-skip ed-label"
-            aria-label="Skip intro animation"
-            @click="skipIntro"
-          >
-            SKIP &rarr;
-          </button>
-        </div>
+            <mask id="intro-outer-mask" maskUnits="userSpaceOnUse">
+              <rect x="-1000" y="-1000" width="6000" height="4000" fill="white" />
+              <g :transform="introScaleTransform">
+                <text
+                  v-for="(g, i) in introGlyphs"
+                  :key="`mk-${i}`"
+                  :x="g.x"
+                  :y="g.y"
+                  class="particle-intro__glyph"
+                  fill="black"
+                  stroke="none"
+                  :style="{ fontSize: `${introFontSize}px` }"
+                >
+                  {{ g.char }}
+                </text>
+              </g>
+            </mask>
+
+            <clipPath
+              v-for="(g, i) in introGlyphs"
+              :id="`intro-liquid-clip-${i}`"
+              :key="`clip-${i}`"
+            >
+              <path
+                :ref="(el) => { if (g) g.waveRef = el as SVGPathElement | null }"
+                :d="`M ${g.x - g.w * 0.25} 8 Q ${g.x + g.w * 0.12} 0 ${g.x + g.w * 0.5} 8 T ${g.x + g.w * 1.25} 8 L ${g.x + g.w * 1.25} ${introBandHeight + 48} L ${g.x - g.w * 0.25} ${introBandHeight + 48} Z`"
+              />
+            </clipPath>
+          </defs>
+
+          <g :transform="introScaleTransform">
+            <text
+              ref="measureSvgRef"
+              x="50%"
+              :y="introBaselineY"
+              text-anchor="middle"
+              class="particle-intro__glyph particle-intro__measure"
+              :style="{ fontSize: `${introFontSize}px`, letterSpacing: `${-0.055 * introFontSize}px` }"
+            >
+              BOREDLAB
+            </text>
+
+            <template v-if="isIntroReady">
+              <g mask="url(#intro-outer-mask)">
+                <g v-for="(g, i) in introGlyphs" :key="`ig-stroke-${i}`">
+                  <text
+                    :ref="(el) => { if (g) g.strokeRef = el as SVGTextElement | null }"
+                    :x="g.x"
+                    :y="g.y"
+                    class="particle-intro__glyph particle-intro__outline"
+                    :style="{ fontSize: `${introFontSize}px` }"
+                  >
+                    {{ g.char }}
+                  </text>
+
+                  <text
+                    :ref="(el) => { if (g) g.glowRef = el as SVGTextElement | null }"
+                    :x="g.x"
+                    :y="g.y"
+                    class="particle-intro__glyph particle-intro__glow"
+                    filter="url(#intro-pen-glow)"
+                    :style="{ fontSize: `${introFontSize}px` }"
+                  >
+                    {{ g.char }}
+                  </text>
+                </g>
+              </g>
+
+              <g v-for="(g, i) in introGlyphs" :key="`ig-fill-${i}`">
+                <text
+                  :x="g.x"
+                  :y="g.y"
+                  class="particle-intro__glyph particle-intro__fill"
+                  :clip-path="`url(#intro-liquid-clip-${i})`"
+                  :style="{ fontSize: `${introFontSize}px` }"
+                >
+                  {{ g.char }}
+                </text>
+              </g>
+            </template>
+          </g>
+        </svg>
       </div>
     </div>
   </section>
@@ -726,7 +687,7 @@ onUnmounted(() => {
   z-index: 10;
 }
 
-.particle-intro__canvas {
+.particle-intro__svg {
   display: block;
   height: 100%;
   inset: 0;
@@ -735,45 +696,38 @@ onUnmounted(() => {
   width: 100%;
 }
 
-.particle-intro__footer {
-  align-items: center;
-  bottom: 2.2rem;
-  display: flex;
-  justify-content: space-between;
-  left: 2.2rem;
-  pointer-events: none;
-  position: absolute;
-  right: 2.2rem;
-}
-
-@media (min-width: 1024px) {
-  .particle-intro__footer {
-    left: 2.4vw;
-    right: 2.4vw;
-  }
-}
-
-.ed-label {
-  color: rgba(244, 241, 234, 0.82);
+.particle-intro__glyph {
   font-family: var(--font-sans);
-  font-size: 1.05rem;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 900;
+  shape-rendering: geometricPrecision;
+  text-rendering: geometricPrecision;
 }
 
-.intro-skip {
-  background: rgba(0, 0, 0, 0.72);
-  border: 1px solid rgba(244, 241, 234, 0.28);
-  cursor: pointer;
-  padding: 0.7rem 1.2rem;
-  pointer-events: auto;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+.particle-intro__measure {
+  fill: transparent;
+  opacity: 0;
+  stroke: none;
 }
 
-.intro-skip:hover {
-  background: rgba(254, 197, 45, 0.16);
-  border-color: var(--c-signal);
+.particle-intro__outline {
+  fill: none;
+  stroke: #f4f1ea;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.4px;
+}
+
+.particle-intro__glow {
+  fill: none;
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 5px;
+}
+
+.particle-intro__fill {
+  fill: #f4f1ea;
+  stroke: none;
 }
 
 /* ── Hero HUD ────────────────────────────────────────────────────────────── */

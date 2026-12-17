@@ -25,6 +25,9 @@ const onNavClick = (to: string, e: MouseEvent) => {
       e.preventDefault()
       scrollTo(0, { duration: 0.9, force: true })
     }
+  } else if (to === '/contact' && route.path === '/contact') {
+    e.preventDefault()
+    scrollTo(Math.max(0, document.documentElement.scrollHeight - window.innerHeight), { duration: 1.2, force: true })
   }
 }
 

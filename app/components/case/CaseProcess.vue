@@ -414,6 +414,8 @@ const fileName = (s: string) => `TBL/${props.code}/${s.toUpperCase().replace(/[^
   background-color: var(--c-paper);
   color: var(--c-ink);
   padding-bottom: 6rem;
+  position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 1024px) {

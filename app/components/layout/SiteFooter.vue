@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getMediaSlot } from '~/data/media-manifest'
+import { resolveComponent } from 'vue'
 
 withDefaults(
   defineProps<{
@@ -10,27 +10,25 @@ withDefaults(
   },
 )
 
-const { scrollTo, getInstance } = useLenis()
-const footerIllustration = computed(() => getMediaSlot('IMG-FOOTER-ILLUSTRATION'))
-const { reducedMotion } = useReducedMotion()
-const nuxtApp = useNuxtApp()
-
-const containerRef = ref<HTMLElement | null>(null)
-const contentRef = ref<HTMLElement | null>(null)
-const wrapperRef = ref<HTMLElement | null>(null)
-const svgWrapperRef = ref<HTMLElement | null>(null)
-const contentWrapperRef = ref<HTMLElement | null>(null)
-
-const isCreditsOpen = ref(false)
-const openAccordions = ref<Record<string, boolean>>({
-  address: false,
-  socials: false,
-  nav: false,
-})
-const newsletterEmail = ref('')
-const newsletterMessage = ref('')
-
+const NuxtLinkComp = resolveComponent('NuxtLink')
+const route = useRoute()
+const { scrollTo } = useLenis()
+const { setTheme } = useHeaderTheme()
 const year = new Date().getFullYear()
+
+const wrapperRef = ref<HTMLElement | null>(null)
+const giantTextRef = ref<HTMLElement | null>(null)
+const headingRef = ref<HTMLElement | null>(null)
+const linksRef = ref<HTMLElement | null>(null)
+
+const marqueeItems = [
+  'AI Film Studio',
+  'Great films don’t always need a shoot',
+  'AI Ad Films',
+  'Product & CGI-Style Films',
+  'Brand Films',
+  'Vertical Concepts',
+]
 
 const navLinks = [
   { label: 'Home', to: '/' },
@@ -46,955 +44,593 @@ const socialLinks = [
   { label: 'X / Twitter', href: '#x' },
 ]
 
-const toggleAccordion = (key: string) => {
-  openAccordions.value[key] = !openAccordions.value[key]
+const onBackToTop = () => {
+  scrollTo(0, { duration: 1.2, force: true })
 }
 
-const syncPadding = () => {
-  if (!containerRef.value || !contentRef.value) return
-  const rect = contentRef.value.getBoundingClientRect()
-  const extra = window.innerWidth < 1024 ? 24 : 8
-  containerRef.value.style.paddingBottom = `${Math.ceil(rect.height) + extra}px`
-  ;(nuxtApp.$ScrollTrigger as { refresh?: () => void } | undefined)?.refresh?.()
+const onNavClick = (to: string, e: MouseEvent) => {
+  if (to === '/' && route.path === '/') {
+    e.preventDefault()
+    scrollTo(0, { duration: 0.9, force: true })
+  } else if (to === '/contact' && route.path === '/contact') {
+    e.preventDefault()
+    scrollTo(Math.max(0, document.documentElement.scrollHeight - window.innerHeight), { duration: 1.2, force: true })
+  }
 }
-
-useWindowResize(syncPadding)
-
-watch(
-  openAccordions,
-  async () => {
-    await nextTick()
-    syncPadding()
-  },
-  { deep: true },
-)
-
-onMounted(async () => {
-  await nextTick()
-  syncPadding()
-  document.fonts?.ready.then(syncPadding)
-  nuxtApp.hook('page:transition:finish', syncPadding)
-})
 
 useScrollTrigger(
-  ({ gsap, mm, ScrollTrigger }) => {
-    if (!wrapperRef.value || !svgWrapperRef.value || !contentWrapperRef.value) return
-    const wrapperEl = wrapperRef.value
+  ({ gsap, ScrollTrigger }) => {
+    if (!wrapperRef.value) return
 
-    // The tilt starts when the wordmark reaches the top ("top top"), but that
-    // point can sit below the page's max scroll when the footer is short, and
-    // then the tilt never plays. Clamp it so there's always a scrub range
-    // (the reference plays it over roughly the last 11% of a viewport).
-    const tiltStart = () => {
-      const natural = wrapperEl.getBoundingClientRect().top + window.scrollY
-      const max = ScrollTrigger.maxScroll(window)
-      return Math.max(0, Math.min(natural, max - window.innerHeight * 0.12))
+    if (giantTextRef.value) {
+      gsap.fromTo(
+        giantTextRef.value,
+        { y: '10vh', scale: 0.85, opacity: 0 },
+        {
+          y: '0vh',
+          scale: 1,
+          opacity: 1,
+          ease: 'power1.out',
+          scrollTrigger: {
+            trigger: wrapperRef.value,
+            start: 'top 85%',
+            end: 'bottom bottom',
+            scrub: 1,
+          },
+        },
+      )
     }
 
-    mm.add('(max-width: 1023px)', () => {
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: wrapperEl,
-          start: tiltStart,
-          end: 'max',
-          scrub: true,
-        },
-      })
-      tl.to(
-        svgWrapperRef.value,
+    const targets = [headingRef.value, linksRef.value].filter(Boolean)
+    if (targets.length) {
+      gsap.fromTo(
+        targets,
+        { y: 40, opacity: 0 },
         {
-          xPercent: -14,
-          yPercent: -40,
-          rotate: -6,
-          transformOrigin: 'top left',
-          ease: 'power1.inOut',
+          y: 0,
+          opacity: 1,
+          stagger: 0.14,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: wrapperRef.value,
+            start: 'top 55%',
+            end: 'bottom bottom',
+            scrub: 1,
+          },
         },
-        0,
       )
-    })
+    }
 
-    mm.add('(min-width: 1024px)', () => {
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: wrapperEl,
-          start: tiltStart,
-          end: 'max',
-          scrub: true,
-        },
-      })
-      tl.to(
-        svgWrapperRef.value,
-        {
-          xPercent: -7,
-          rotate: -6,
-          transformOrigin: 'top left',
-          ease: 'power1.inOut',
-        },
-        0,
-      )
+    ScrollTrigger.create({
+      trigger: wrapperRef.value,
+      start: 'top 15%',
+      end: 'bottom bottom',
+      onEnter: () => setTheme('light'),
+      onEnterBack: () => setTheme('light'),
+      onLeaveBack: () => setTheme('dark'),
     })
-
-    gsap
-      .timeline({
-        scrollTrigger: {
-          trigger: wrapperRef.value,
-          start: 'bottom bottom',
-          end: 'max',
-          scrub: true,
-        },
-      })
-      .fromTo(contentWrapperRef.value, { yPercent: 15 }, { yPercent: 0 }, 0)
   },
-  { scope: containerRef },
+  { scope: wrapperRef },
 )
-
-const toggleCredits = () => {
-  if (isCreditsOpen.value) {
-    isCreditsOpen.value = false
-    return
-  }
-  const lenis = getInstance()
-  if (lenis) {
-    scrollTo(lenis.limit, { duration: 0.8 })
-  } else if (import.meta.client) {
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
-  }
-  isCreditsOpen.value = true
-}
-
-const onBlink = (e: MouseEvent) => {
-  if (reducedMotion.value) return
-  const gsap = nuxtApp.$gsap as any
-  const target = e.currentTarget as HTMLElement | null
-  if (!gsap?.effects?.blink || !target) return
-  gsap.killTweensOf(target)
-  gsap.effects.blink(target, { hasClearProps: true })
-}
-
-const onBackToTop = () => {
-  scrollTo(0, { duration: 1.2 })
-}
-
-const onSubmitNewsletter = () => {
-  if (!newsletterEmail.value.trim()) return
-  newsletterMessage.value = 'Subscribed (demo).'
-  newsletterEmail.value = ''
-}
 </script>
 
 <template>
-  <footer
-    ref="containerRef"
-    class="footer"
-    :class="{ 'footer--credits-open': isCreditsOpen }"
-  >
-    <!-- Giant Footer CTA -->
-    <div v-if="hasCta" class="footer__wrapper footer__wrapper--cta gutters">
-      <NuxtLink to="/contact" class="footer-cta h1">
-        <span class="footer-cta__label">
-          <span class="footer-cta__label-mask" data-label="Let’s Talk">
-            <span class="footer-cta__label-text">Let’s Talk</span>
-          </span>
-        </span>
-        <span class="footer-cta__arrow-wrap" aria-hidden="true">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="currentColor"
-            viewBox="0 0 22 19"
-            class="footer-cta__svg footer-cta__svg--clone"
-          >
-            <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
-          </svg>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="currentColor"
-            viewBox="0 0 22 19"
-            class="footer-cta__svg footer-cta__svg--main"
-          >
-            <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
-          </svg>
-        </span>
-      </NuxtLink>
-    </div>
+  <div ref="wrapperRef" class="footer-curtain">
+    <footer class="cinematic-footer">
+      <!-- Ambient Aurora Glow & Grid Background -->
+      <div class="footer-aurora" aria-hidden="true" />
+      <div class="footer-bg-grid" aria-hidden="true" />
 
-    <!-- Tilting Wordmark Layer -->
-    <div ref="wrapperRef" class="footer__wrapper">
-      <div ref="svgWrapperRef" class="footer__svg-wrapper gutters">
-        <span class="footer__wordmark" aria-label="BOREDLAB">BOREDLAB</span>
+      <!-- Giant Parallax Watermark -->
+      <div ref="giantTextRef" class="footer-giant-bg-text" aria-hidden="true">
+        BOREDLAB
       </div>
-    </div>
 
-    <!-- Sticky Signal-Red Panel -->
-    <div class="footer__scroller">
-      <div class="footer__sticky">
-        <div ref="contentWrapperRef" class="footer__sticky-inner">
-          <div ref="contentRef" class="footer__content grid">
-            <!-- Col 1-3: Contact -->
-            <div class="footer-col footer-col--contact">
-              <p class="section-title p7 ttu fw440">/ REACH OUT</p>
-              <div class="footer-col__copy footer-col__copy--inline p1">
-                <p><a href="mailto:monu@theboredmonkey.com">monu@theboredmonkey.com</a></p>
-                <p>/ <a href="tel:+919004254057">+91 9004254057</a></p>
-              </div>
-            </div>
-
-            <!-- Col 6-9: Address, Socials, Nav -->
-            <div class="footer__inner">
-              <div
-                class="footer-col footer-col--address footer-col--mobile-acc"
-                :class="{ 'footer-col--mobile-acc-open': openAccordions.address }"
-              >
-                <button
-                  type="button"
-                  class="footer-col__title"
-                  :aria-expanded="openAccordions.address"
-                  @click="toggleAccordion('address')"
-                >
-                  <span class="section-title p7 ttu fw440"><i class="fw300">/</i>&nbsp;Find us</span>
-                  <svg class="footer-col__svg" viewBox="0 0 19 22" fill="currentColor" aria-hidden="true">
-                    <path d="M2.12 10.392 9.384 17.624l7.232-7.264 1.76 1.696-8.992 8.992-8.992-8.96zM10.696.568v18.4H8.04V.568z" />
-                  </svg>
-                </button>
-                <div class="footer-col__wrapper">
-                  <div class="footer-col__inner">
-                    <a href="/contact" class="footer-col__copy-link p5">
-                      <p>
-                        <span class="footer__address-line">Boredlabs</span>
-                        <span class="footer__address-line">AI Film Studio</span>
-                        <span class="footer__address-line">Great films don’t always</span>
-                        <span class="footer__address-line">need a shoot.</span>
-                      </p>
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                class="footer-col footer-col--mobile-acc"
-                :class="{ 'footer-col--mobile-acc-open': openAccordions.socials }"
-              >
-                <button
-                  type="button"
-                  class="footer-col__title"
-                  :aria-expanded="openAccordions.socials"
-                  @click="toggleAccordion('socials')"
-                >
-                  <span class="section-title p7 ttu fw440"><i class="fw300">/</i>&nbsp;Social</span>
-                  <svg class="footer-col__svg" viewBox="0 0 19 22" fill="currentColor" aria-hidden="true">
-                    <path d="M2.12 10.392 9.384 17.624l7.232-7.264 1.76 1.696-8.992 8.992-8.992-8.96zM10.696.568v18.4H8.04V.568z" />
-                  </svg>
-                </button>
-                <div class="footer-col__wrapper">
-                  <div class="footer-col__inner">
-                    <ul class="footer-col__list">
-                      <li v-for="s in socialLinks" :key="s.label" class="footer-col__list-item p5">
-                        <a :href="s.href" class="footer-col__link">{{ s.label }}</a>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                class="footer-col footer-col--nav footer-col--mobile-acc"
-                :class="{ 'footer-col--mobile-acc-open': openAccordions.nav }"
-              >
-                <button
-                  type="button"
-                  class="footer-col__title"
-                  :aria-expanded="openAccordions.nav"
-                  @click="toggleAccordion('nav')"
-                >
-                  <span class="section-title p7 ttu fw440"><i class="fw300">/</i>&nbsp;Nav</span>
-                  <svg class="footer-col__svg" viewBox="0 0 19 22" fill="currentColor" aria-hidden="true">
-                    <path d="M2.12 10.392 9.384 17.624l7.232-7.264 1.76 1.696-8.992 8.992-8.992-8.96zM10.696.568v18.4H8.04V.568z" />
-                  </svg>
-                </button>
-                <div class="footer-col__wrapper">
-                  <div class="footer-col__inner">
-                    <ul class="footer-col__list">
-                      <li v-for="item in navLinks" :key="item.to" class="footer-col__list-item p5">
-                        <NuxtLink
-                          :to="item.to"
-                          class="footer-col__link"
-                          @click="(e: MouseEvent) => { if (item.to === '/' && $route.path === '/') { e.preventDefault(); scrollTo(0, { duration: 0.9, force: true }) } }"
-                        >{{ item.label }}</NuxtLink>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Newsletter -->
-            <div class="footer__newsletter">
-              <form class="newsletter" @submit.prevent="onSubmitNewsletter">
-                <p v-if="newsletterMessage" class="newsletter__message p7 ttu">{{ newsletterMessage }}</p>
-                <div class="form-input">
-                  <div class="form-input__el-wrapper">
-                    <input
-                      v-model="newsletterEmail"
-                      type="email"
-                      class="form-input__el h3"
-                      placeholder="Newsletter"
-                      aria-label="Newsletter email"
-                    >
-                    <button type="submit" class="newsletter__btn" aria-label="Submit newsletter subscription form">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="currentColor"
-                        viewBox="0 0 22 19"
-                        class="newsletter__svg"
-                        aria-hidden="true"
-                      >
-                        <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-
-            <!-- Bottom Links -->
-            <div class="footer__bottom p4 ttu fw440 slash-light">
-              <p class="footer__copyrights">
-                <span>THE BORED LAB </span>&copy; {{ year }}
-              </p>
-              <i class="footer__copyrights-slash">&nbsp;/&nbsp;</i>
-              <button
-                type="button"
-                class="footer__credits p4 ttu fw440"
-                @click="toggleCredits"
-                @mouseenter="onBlink"
-              >
-                Site Credits
-              </button>
-              <i>&nbsp;/&nbsp;</i>
-              <NuxtLink to="/contact" @mouseenter="onBlink">Privacy</NuxtLink>
-              <i>&nbsp;/&nbsp;</i>
-              <button type="button" class="back-to-top p4 ttu fw440" @click="onBackToTop">
-                Up
-              </button>
-            </div>
-
-            <!-- Footer Illustration (renders when asset is uploaded) -->
-            <figure v-if="footerIllustration.src" class="footer__fig">
-              <MediaSlot slot-id="IMG-FOOTER-ILLUSTRATION" :is-fit="false" />
-            </figure>
+      <!-- 1. Diagonal Sleek Marquee -->
+      <div class="footer-marquee" aria-hidden="true">
+        <div class="footer-marquee__track">
+          <div v-for="copy in 2" :key="copy" class="footer-marquee__group">
+            <template v-for="(item, idx) in marqueeItems" :key="`${copy}-${idx}`">
+              <span class="footer-marquee__text">{{ item }}</span>
+              <span class="footer-marquee__star" :class="{ 'footer-marquee__star--soft': idx % 2 === 1 }">✦</span>
+            </template>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Credits Drawer Underneath -->
-    <div class="footer-credits gutters">
-      <p class="footer-credits__title h1 letter-C">Credits</p>
-      <div class="footer-credits__copy p6 ttu">
-        <p><strong>DIRECTION</strong> THE BORED LAB &bull; <strong>DESIGN &amp; MOTION</strong> DEMO CREDITS</p>
+      <!-- 2. Main Center Content -->
+      <div class="footer-center">
+        <h2 ref="headingRef" class="footer-heading footer-text-glow">
+          Let’s Talk
+        </h2>
+
+        <div ref="linksRef" class="footer-links">
+          <!-- Primary Contact Pills -->
+          <div class="footer-links__row footer-links__row--primary">
+            <MagneticButton
+              as="a"
+              href="mailto:monu@theboredmonkey.com"
+              class="footer-glass-pill footer-pill--primary"
+            >
+              <svg class="footer-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+              <span>monu@theboredmonkey.com</span>
+            </MagneticButton>
+
+            <MagneticButton
+              as="a"
+              href="tel:+919004254057"
+              class="footer-glass-pill footer-pill--primary"
+            >
+              <svg class="footer-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+              </svg>
+              <span>+91 9004254057</span>
+            </MagneticButton>
+
+            <MagneticButton
+              v-if="hasCta"
+              :as="NuxtLinkComp"
+              to="/contact"
+              class="footer-glass-pill footer-pill--primary footer-pill--accent"
+            >
+              <span class="footer-pill__dot" aria-hidden="true" />
+              <span>Start a Project</span>
+              <svg class="footer-pill__arrow" viewBox="0 0 22 19" fill="currentColor" aria-hidden="true">
+                <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
+              </svg>
+            </MagneticButton>
+          </div>
+
+          <!-- Secondary Navigation & Social Pills -->
+          <div class="footer-links__row footer-links__row--secondary">
+            <MagneticButton
+              v-for="item in navLinks"
+              :key="item.to"
+              :as="NuxtLinkComp"
+              :to="item.to"
+              class="footer-glass-pill footer-pill--secondary"
+              @click="onNavClick(item.to, $event)"
+            >
+              {{ item.label }}
+            </MagneticButton>
+
+            <MagneticButton
+              v-for="s in socialLinks"
+              :key="s.label"
+              as="a"
+              :href="s.href"
+              class="footer-glass-pill footer-pill--secondary"
+            >
+              {{ s.label }}
+            </MagneticButton>
+          </div>
+        </div>
       </div>
-      <button
-        type="button"
-        class="footer-credits__btn"
-        aria-label="Close credits"
-        @click="toggleCredits"
-      />
-    </div>
-  </footer>
+
+      <!-- 3. Bottom Bar / Credits -->
+      <div class="footer-bottom">
+        <div class="footer-bottom__copy">
+          <span>THE BORED LAB &copy; {{ year }}</span>
+          <span class="footer-bottom__sep" aria-hidden="true">/</span>
+          <NuxtLink to="/contact" class="footer-bottom__link">Privacy</NuxtLink>
+        </div>
+
+        <MagneticButton
+          as="button"
+          type="button"
+          class="footer-glass-pill footer-top-btn"
+          aria-label="Back to top"
+          @click="onBackToTop"
+        >
+          <svg class="footer-top-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+          </svg>
+        </MagneticButton>
+      </div>
+    </footer>
+  </div>
 </template>
 
 <style scoped>
-.footer {
-  overflow: clip;
+.footer-curtain {
+  clip-path: polygon(0% 0, 100% 0%, 100% 100%, 0 100%);
+  height: 100vh;
+  height: 100svh;
   position: relative;
-}
-
-.footer ::selection {
-  background-color: var(--c-paper);
-  color: var(--c-signal);
-}
-
-.footer__wrapper {
-  position: relative;
-  z-index: 3;
-}
-
-.footer__wrapper--cta {
-  background-color: var(--c-paper);
+  width: 100%;
   z-index: 4;
 }
 
-.footer-cta {
-  align-items: center;
-  color: currentColor;
+.cinematic-footer {
+  --f-bg: #070709;
+  --f-fg: #f4f1ea;
+  --f-muted: rgba(244, 241, 234, 0.58);
+  --f-accent: var(--c-signal, #fec52d);
+  --pill-bg-1: rgba(244, 241, 234, 0.045);
+  --pill-bg-2: rgba(244, 241, 234, 0.015);
+  --pill-border: rgba(244, 241, 234, 0.12);
+  --pill-highlight: rgba(244, 241, 234, 0.14);
+  --pill-shadow: rgba(0, 0, 0, 0.55);
+  --pill-bg-1-hover: rgba(244, 241, 234, 0.1);
+  --pill-bg-2-hover: rgba(244, 241, 234, 0.03);
+  --pill-border-hover: rgba(254, 197, 45, 0.45);
+  --pill-highlight-hover: rgba(244, 241, 234, 0.24);
+  --pill-shadow-hover: rgba(0, 0, 0, 0.78);
+
+  background-color: var(--f-bg);
+  bottom: 0;
+  color: var(--f-fg);
   display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  height: 100vh;
+  height: 100svh;
   justify-content: space-between;
-  position: relative;
-}
-
-.footer-cta__label {
-  display: flex;
-  position: relative;
-}
-
-.footer-cta__label-mask {
-  display: inline-block;
-  overflow: hidden;
-  padding: 0 0.06em;
-  position: relative;
-}
-
-.footer-cta__label-mask::before {
-  background-color: var(--c-signal);
-  bottom: 0.04em;
-  content: '';
-  height: 0.24em;
   left: 0;
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+.cinematic-footer ::selection {
+  background-color: var(--f-accent);
+  color: #0b0b0b;
+}
+
+/* Ambient Aurora & Grid */
+@keyframes footer-breathe {
+  0% {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+}
+
+@keyframes footer-scroll-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.footer-aurora {
+  animation: footer-breathe 8s ease-in-out infinite alternate;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(254, 197, 45, 0.16) 0%,
+    rgba(244, 241, 234, 0.06) 42%,
+    transparent 70%
+  );
+  border-radius: 50%;
+  filter: blur(80px);
+  height: 60vh;
+  left: 50%;
+  pointer-events: none;
   position: absolute;
-  right: 0;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.65s var(--ease-expo-out);
+  top: 50%;
+  width: 80vw;
   z-index: 0;
 }
 
-.footer-cta__label-text {
-  display: inline-block;
-  position: relative;
-  transition: transform 0.65s var(--ease-expo-out);
-  z-index: 1;
-}
-
-.footer-cta__label-mask::after {
-  content: attr(data-label);
-  left: 0.06em;
-  position: absolute;
-  top: 0;
-  transform: translateY(108%);
-  transition: transform 0.65s var(--ease-expo-out);
-  white-space: nowrap;
-  z-index: 1;
-}
-
-.footer-cta__label::before {
-  background-color: currentColor;
-  bottom: -0.86806vw;
-  content: '';
-  height: 0.1rem;
-  left: 0.072em;
-  position: absolute;
-  right: -0.065em;
-  transform-origin: left;
-  transition: transform 0.8s var(--ease-expo-out) 0.2s;
-}
-
-.footer-cta__arrow-wrap {
-  display: flex;
-  overflow: hidden;
-  position: relative;
-}
-
-.footer-cta__svg {
-  height: 5rem;
-  left: 0.3rem;
-  position: relative;
-  transition: transform 0.8s var(--ease-expo-out);
-  width: 5.8rem;
-}
-
-@media (min-width: 1024px) {
-  .footer-cta__svg {
-    height: 8.96991vw;
-    left: 0.5787vw;
-    width: 10.70602vw;
-  }
-}
-
-.footer-cta__svg--clone {
-  display: none;
-  left: 0;
-  position: absolute;
-  top: 50%;
-  transform: translate(-100%, -50%);
-  transition-duration: 0.4s;
-}
-
-@media (hover: hover) {
-  .footer-cta__svg--clone {
-    display: flex;
-  }
-
-  .footer-cta:hover .footer-cta__label::before {
-    transform: scaleX(0);
-    transform-origin: right;
-    transition-delay: 0s;
-  }
-
-  .footer-cta:hover .footer-cta__label-mask::before {
-    transform: scaleX(1);
-    transition-delay: 0.08s;
-  }
-
-  .footer-cta:hover .footer-cta__label-text {
-    transform: translateY(-108%);
-  }
-
-  .footer-cta:hover .footer-cta__label-mask::after {
-    transform: translateY(0);
-  }
-
-  .footer-cta:hover .footer-cta__svg--main {
-    transform: translate(100%);
-  }
-
-  .footer-cta:hover .footer-cta__svg--clone {
-    color: var(--c-signal);
-    transform: translateY(-50%);
-    transition-delay: 0.15s;
-    transition-duration: 0.8s;
-  }
-}
-
-.footer__svg-wrapper {
-  background-color: var(--c-paper);
-  margin-bottom: 0.8rem;
-  padding-bottom: 0.8rem;
-  padding-top: 8rem;
-  position: relative;
-}
-
-@media (min-width: 1024px) {
-  .footer__svg-wrapper {
-    margin-bottom: 0.46296vw;
-    padding-bottom: 0.46296vw;
-    padding-top: 17.36111vw;
-  }
-}
-
-.footer__wordmark {
-  color: currentColor;
-  display: block;
-  font-family: var(--font-sans);
-  font-size: 18.8vw;
-  font-weight: 900;
-  letter-spacing: -0.055em;
-  line-height: 0.78;
-  text-align: center;
-  text-transform: uppercase;
-  transform: scaleY(1.06);
-  transform-origin: center bottom;
-  user-select: none;
-  white-space: nowrap;
-  width: 100%;
-}
-
-.footer__scroller {
-  bottom: 0;
-  left: 0;
-  position: absolute;
-  right: 0;
-  top: -50vh;
-}
-
-.footer__sticky {
-  display: flex;
-  height: 100dvh;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .footer__sticky {
-    transition: transform 1s var(--ease-expo-out);
-  }
-}
-
-.footer--credits-open .footer__sticky {
-  transform: translate(5%, -24rem) rotate(-3deg);
-}
-
-@media (min-width: 1024px) {
-  .footer--credits-open .footer__sticky {
-    transform: translate(5%, -16.2037vw) rotate(-6deg);
-  }
-}
-
-.footer__sticky-inner {
-  align-items: flex-end;
-  background-color: var(--c-signal);
-  display: flex;
+.footer-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(244, 241, 234, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 241, 234, 0.035) 1px, transparent 1px);
+  background-size: 60px 60px;
   inset: 0;
-  position: absolute;
-}
-
-.footer__sticky-inner::before {
-  background-color: var(--c-signal);
-  bottom: calc(100% - 0.1rem);
-  content: '';
-  height: 10vh;
-  left: 0;
-  position: absolute;
-  right: 0;
-}
-
-.footer__content {
-  background-color: var(--c-signal);
-  color: var(--c-ink);
-  position: relative;
-  top: 0.1rem;
-}
-
-.footer__fig {
-  bottom: 0;
-  filter: grayscale(0.3);
-  left: 20.51282vw;
-  mix-blend-mode: multiply;
-  opacity: 0.12;
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
   pointer-events: none;
   position: absolute;
-  width: 138.46154vw;
+  z-index: 0;
 }
 
-@media (min-width: 1024px) {
-  .footer__fig {
-    left: 29%;
-    opacity: 0.18;
-    width: 26.04167vw;
-  }
-}
-
-.footer__inner {
-  grid-column: 1 / span 5;
-  padding-bottom: 4.8rem;
-  position: relative;
-  z-index: 1;
-}
-
-@media (min-width: 1024px) {
-  .footer__inner {
-    column-gap: 6.42361vw;
-    display: flex;
-    grid-column: 6 / span 4;
-    padding-bottom: 7.98611vw;
-  }
-}
-
-.footer-col {
-  grid-column: 1 / span 5;
-  position: relative;
-  z-index: 1;
-}
-
-.footer-col--contact {
-  padding-bottom: 3rem;
-}
-
-@media (min-width: 1024px) {
-  .footer-col--contact {
-    grid-column: 1 / span 3;
-    padding-bottom: unset;
-  }
-
-  .footer-col--address {
-    max-width: 14.87269vw;
-  }
-
-  .footer-col--nav {
-    padding-left: 1.62037vw;
-  }
-}
-
-.footer-col__title {
-  color: currentColor;
-  display: flex;
-  width: 100%;
-}
-
-.footer-col__svg {
-  display: none;
-}
-
-@media (max-width: 1023px) {
-  .footer-col--mobile-acc .footer-col__title {
-    border-bottom: 0.1rem solid;
-    justify-content: space-between;
-    margin-bottom: 1.6rem;
-  }
-
-  .footer-col--mobile-acc .footer-col__title .fw300 {
-    display: none;
-  }
-
-  .footer-col--mobile-acc .footer-col__title .section-title {
-    font-size: 2.4rem;
-    letter-spacing: -0.01em;
-    line-height: 0.95;
-    padding-bottom: 1rem;
-    text-transform: inherit;
-  }
-
-  .footer-col--mobile-acc .footer-col__svg {
-    display: flex;
-    height: 2.1rem;
-    transition: transform 0.6s var(--ease-quart-out);
-    width: 1.8rem;
-  }
-
-  .footer-col--mobile-acc-open .footer-col__svg {
-    transform: rotate(-180deg);
-  }
-
-  .footer-col--mobile-acc .footer-col__wrapper {
-    height: 0;
-    overflow: hidden;
-  }
-
-  .footer-col--mobile-acc-open .footer-col__wrapper {
-    height: auto;
-  }
-
-  .footer-col--mobile-acc:not(:last-child) .footer-col__inner {
-    padding-bottom: 3rem;
-  }
-}
-
-.footer-col__list {
-  align-items: flex-start;
-  display: flex;
-  flex-direction: column;
-}
-
-.footer-col__copy--inline a,
-.footer-col__link,
-.footer__address-line {
-  position: relative;
-}
-
-.footer-col__copy--inline a::after,
-.footer-col__link::after,
-.footer__address-line::after {
-  background-color: currentColor;
-  bottom: 0;
-  content: '';
-  height: 0.1rem;
-  left: 0;
+/* Giant Background Text */
+.footer-giant-bg-text {
+  background: linear-gradient(180deg, rgba(244, 241, 234, 0.09) 0%, transparent 62%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  bottom: -4vh;
+  color: transparent;
+  font-size: 20vw;
+  font-weight: 900;
+  left: 50%;
+  letter-spacing: -0.055em;
+  line-height: 0.78;
+  pointer-events: none;
   position: absolute;
-  transition: transform 0.8s var(--ease-expo-out);
-  width: 100%;
+  transform: translateX(-50%);
+  user-select: none;
+  -webkit-text-stroke: 1px rgba(244, 241, 234, 0.06);
+  white-space: nowrap;
+  z-index: 0;
 }
 
-@media (hover: hover) {
-  .footer-col__copy--inline a::after,
-  .footer-col__link::after,
-  .footer__address-line::after {
-    transform: scaleX(0);
-    transform-origin: right;
-  }
-
-  .footer-col__copy--inline a:hover::after,
-  .footer-col__link:hover::after,
-  .footer-col__copy-link:hover .footer__address-line::after {
-    transform: scaleX(1);
-    transform-origin: left;
-  }
-}
-
-.footer-col__copy-link p {
-  align-items: flex-start;
-  display: flex;
-  flex-direction: column;
-}
-
-.footer__newsletter {
-  grid-column: 1 / span 5;
-  position: relative;
-  z-index: 1;
-}
-
-@media (min-width: 1024px) {
-  .footer__newsletter {
-    grid-column: 1 / span 4;
-    max-width: 35.24306vw;
-    padding-bottom: 0.46296vw;
-  }
-}
-
-.newsletter {
-  color: var(--c-ink);
-  position: relative;
-}
-
-.form-input {
-  border-bottom: 0.1rem solid;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-}
-
-.form-input__el-wrapper {
-  display: flex;
-  position: relative;
-  width: 100%;
-}
-
-.form-input__el {
-  background-color: transparent;
-  border: none;
-  color: currentColor;
-  padding-right: 4.8rem;
-  width: 100%;
-}
-
-@media (min-width: 1024px) {
-  .form-input__el {
-    padding-right: 4.05093vw;
-  }
-}
-
-.form-input__el::placeholder {
-  color: var(--c-ink);
-  font-weight: 470;
-}
-
-.form-input__el:-webkit-autofill {
-  -webkit-text-fill-color: var(--c-ink);
-  background-color: var(--c-signal);
-  transition: background-color 5000s;
-}
-
-.newsletter__message {
-  bottom: 100%;
+/* Diagonal Marquee */
+.footer-marquee {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(7, 7, 9, 0.65);
+  border-bottom: 1px solid rgba(244, 241, 234, 0.1);
+  border-top: 1px solid rgba(244, 241, 234, 0.1);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
   left: 0;
+  overflow: hidden;
+  padding: 1.1rem 0;
   position: absolute;
+  top: 3rem;
+  transform: rotate(-2deg) scale(1.06);
+  width: 100%;
+  z-index: 10;
 }
 
-.newsletter__btn {
+@media (max-width: 767px) {
+  .footer-marquee {
+    padding: 0.75rem 0;
+    top: 2.2rem;
+  }
+}
+
+.footer-marquee__track {
+  animation: footer-scroll-marquee 40s linear infinite;
+  color: var(--f-muted);
+  display: flex;
+  font-size: clamp(1rem, 1.1vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  width: max-content;
+}
+
+.footer-marquee__group {
   align-items: center;
-  color: currentColor;
   display: flex;
-  justify-content: flex-end;
-  min-height: 4.4rem;
-  min-width: 4.4rem;
-  padding: 1.1rem 0 1.1rem 1.9rem;
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
+  gap: 2.8rem;
+  padding: 0 1.4rem;
 }
 
-.newsletter__svg {
-  height: 2.2rem;
-  width: 2.5rem;
+.footer-marquee__text {
+  white-space: nowrap;
 }
 
-@media (min-width: 1024px) {
-  .newsletter__svg {
-    height: 3.06713vw;
-    width: 3.47222vw;
-  }
+.footer-marquee__star {
+  color: var(--f-accent);
+  opacity: 0.85;
 }
 
-.footer__bottom {
+.footer-marquee__star--soft {
+  color: var(--f-fg);
+  opacity: 0.45;
+}
+
+/* Main Center Content */
+.footer-center {
+  align-items: center;
   display: flex;
-  grid-column: 1 / span 5;
-  padding-bottom: 0.8rem;
-  padding-top: 2.4em;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  margin: 4.5rem auto 0;
+  max-width: 104rem;
+  padding: 0 2rem;
   position: relative;
-  z-index: 1;
+  width: 100%;
+  z-index: 10;
 }
 
-@media (min-width: 1024px) {
-  .footer__bottom {
-    align-items: flex-end;
-    grid-column: 6 / span 4;
-    justify-content: flex-end;
-    padding-bottom: 0.46296vw;
-    padding-right: 0.46296vw;
-  }
+.footer-heading {
+  font-size: clamp(4.2rem, 8.2vw, 9.6rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  margin-bottom: clamp(2.2rem, 3.6vw, 4.4rem);
+  text-align: center;
 }
 
-@media (max-width: 1023px) {
-  .footer__copyrights span,
-  .footer__copyrights-slash {
-    display: none;
-  }
+.footer-text-glow {
+  background: linear-gradient(180deg, #f4f1ea 0%, rgba(244, 241, 234, 0.42) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 24px rgba(244, 241, 234, 0.14));
+  -webkit-text-fill-color: transparent;
 }
 
-.footer__credits {
-  margin-left: auto;
-}
-
-@media (min-width: 1024px) {
-  .footer__credits {
-    margin-left: unset;
-  }
-}
-
-.back-to-top {
-  color: currentColor;
-  display: flex;
-}
-
-.footer-credits {
-  background-color: var(--c-canvas);
-  bottom: 0;
+.footer-links {
+  align-items: center;
   display: flex;
   flex-direction: column;
-  height: 50lvh;
-  justify-content: flex-end;
-  left: 0;
-  padding-bottom: 0.8rem;
-  position: absolute;
-  right: 0;
-  row-gap: 0.8rem;
-  z-index: 1;
+  gap: 1.4rem;
+  width: 100%;
 }
 
-@media (min-width: 1024px) {
-  .footer-credits {
-    align-items: flex-end;
-    flex-direction: row;
-    padding-bottom: 0.23148vw;
-    padding-right: 0.92593vw;
+.footer-links__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+
+.footer-links__row--primary {
+  gap: 1.2rem;
+}
+
+.footer-links__row--secondary {
+  gap: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+/* Glass Pill */
+.footer-glass-pill {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: linear-gradient(145deg, var(--pill-bg-1) 0%, var(--pill-bg-2) 100%);
+  border: 1px solid var(--pill-border);
+  border-radius: 9999px;
+  box-shadow:
+    0 10px 30px -10px var(--pill-shadow),
+    inset 0 1px 1px var(--pill-highlight),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.75);
+  color: var(--f-fg);
+  text-decoration: none;
+  transition:
+    background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.footer-glass-pill:hover {
+  background: linear-gradient(145deg, var(--pill-bg-1-hover) 0%, var(--pill-bg-2-hover) 100%);
+  border-color: var(--pill-border-hover);
+  box-shadow:
+    0 20px 40px -10px var(--pill-shadow-hover),
+    inset 0 1px 1px var(--pill-highlight-hover);
+  color: #ffffff;
+}
+
+.footer-pill--primary {
+  align-items: center;
+  display: inline-flex;
+  font-size: clamp(1.25rem, 1.15vw, 1.5rem);
+  font-weight: 700;
+  gap: 0.9rem;
+  padding: 1.3rem 2.4rem;
+}
+
+.footer-pill--accent {
+  border-color: rgba(254, 197, 45, 0.4);
+}
+
+.footer-pill__dot {
+  background-color: var(--f-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(254, 197, 45, 0.8);
+  height: 0.7rem;
+  width: 0.7rem;
+}
+
+.footer-pill__icon {
+  color: var(--f-muted);
+  height: 1.8rem;
+  transition: color 0.3s ease;
+  width: 1.8rem;
+}
+
+.footer-pill__arrow {
+  color: var(--f-accent);
+  height: 1.3rem;
+  transition: transform 0.3s ease;
+  width: 1.5rem;
+}
+
+.footer-pill--primary:hover .footer-pill__icon {
+  color: var(--f-accent);
+}
+
+.footer-pill--accent:hover .footer-pill__arrow {
+  transform: translateX(0.3rem);
+}
+
+.footer-pill--secondary {
+  align-items: center;
+  color: var(--f-muted);
+  display: inline-flex;
+  font-size: clamp(1.1rem, 0.95vw, 1.3rem);
+  font-weight: 500;
+  padding: 0.85rem 1.8rem;
+}
+
+@media (max-width: 767px) {
+  .footer-pill--primary {
+    font-size: 1.25rem;
+    padding: 1rem 1.7rem;
+  }
+
+  .footer-pill--secondary {
+    font-size: 1.1rem;
+    padding: 0.65rem 1.25rem;
   }
 }
 
-@media (max-width: 1023px) {
-  .footer-credits__title.h1 {
-    font-size: 4rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .footer-credits__title {
-    margin-right: auto;
-  }
-}
-
-.footer-credits__copy {
+/* Bottom Bar */
+.footer-bottom {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  justify-content: space-between;
+  padding: 0 2rem 2.2rem;
   position: relative;
-  text-align: justify;
-  z-index: 3;
+  width: 100%;
+  z-index: 20;
 }
 
-.footer-credits__copy strong {
-  border-bottom: 0.2rem solid var(--c-signal);
-  color: var(--c-ink);
-  font-weight: 600;
-}
-
-.footer-credits__btn {
-  bottom: 0;
-  height: 24rem;
-  left: 0;
-  position: absolute;
-  right: 0;
-  z-index: 2;
-}
-
-@media (min-width: 1024px) {
-  .footer-credits__btn {
-    height: 16.2037vw;
+@media (min-width: 768px) {
+  .footer-bottom {
+    flex-direction: row;
+    padding: 0 4.4rem 2.8rem;
   }
+}
+
+.footer-bottom__copy {
+  align-items: center;
+  color: var(--f-muted);
+  display: flex;
+  font-size: 1.1rem;
+  font-weight: 600;
+  gap: 0.7rem;
+  letter-spacing: 0.14em;
+  order: 2;
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .footer-bottom__copy {
+    order: 1;
+  }
+}
+
+.footer-bottom__sep {
+  opacity: 0.45;
+}
+
+.footer-bottom__link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.25s ease;
+}
+
+.footer-bottom__link:hover {
+  color: var(--f-accent);
+}
+
+.footer-top-btn {
+  align-items: center;
+  background: linear-gradient(145deg, var(--pill-bg-1) 0%, var(--pill-bg-2) 100%);
+  color: var(--f-muted);
+  display: inline-flex;
+  height: 4.4rem;
+  justify-content: center;
+  order: 3;
+  width: 4.4rem;
+}
+
+.footer-top-btn__icon {
+  height: 1.8rem;
+  transition: transform 0.3s ease;
+  width: 1.8rem;
+}
+
+.footer-top-btn:hover .footer-top-btn__icon {
+  transform: translateY(-0.3rem);
 }
 </style>
