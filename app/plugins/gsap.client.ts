@@ -160,6 +160,25 @@ export default defineNuxtPlugin((nuxtApp) => {
   }
 
   if (typeof window !== 'undefined') {
+    const router = useRouter()
+    router.options.scrollBehavior = (to, from, savedPosition) => {
+      if (to.path !== from.path) {
+        return new Promise((resolve) => {
+          let settled = false
+          const finish = () => {
+            if (settled) return
+            settled = true
+            resolve(to.hash ? false : savedPosition || { left: 0, top: 0 })
+          }
+          nuxtApp.hooks.hookOnce('page:transition:finish', finish)
+          window.setTimeout(finish, 1200)
+        })
+      }
+      if (savedPosition) return savedPosition
+      if (to.hash) return { el: to.hash, behavior: 'smooth' }
+      return false
+    }
+
     const refreshAfterNavigation = () => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -177,7 +196,12 @@ export default defineNuxtPlugin((nuxtApp) => {
      * that finish without a transition.
      */
     let fallbackTimer = 0
-    nuxtApp.hook('page:finish', () => {
+    const isPageTransitioning = useState<boolean>('boredlab-page-transitioning', () => false)
+    const origRefresh = ScrollTrigger.refresh.bind(ScrollTrigger)
+
+    const resetScrollOnLand = () => {
+      isPageTransitioning.value = false
+      ;(ScrollTrigger as { refresh: typeof ScrollTrigger.refresh }).refresh = origRefresh
       if (!window.location.hash) {
         if (lenis) {
           lenis.scrollTo(0, { immediate: true })
@@ -185,13 +209,49 @@ export default defineNuxtPlugin((nuxtApp) => {
           window.scrollTo(0, 0)
         }
       }
+      refreshAfterNavigation()
+    }
+
+    const startTransitionFreeze = () => {
+      if (isPageTransitioning.value) return
+      isPageTransitioning.value = true
+      ;(ScrollTrigger as { refresh: typeof ScrollTrigger.refresh }).refresh = () => ScrollTrigger
+      const sy = window.scrollY
+      const leavingMain = document.querySelector<HTMLElement>('.route-index, .route-work, .route-case-study, main')
+      if (leavingMain && sy > 0) {
+        leavingMain.style.position = 'fixed'
+        leavingMain.style.top = `${-sy}px`
+        leavingMain.style.left = '0'
+        leavingMain.style.width = '100%'
+        leavingMain.style.zIndex = '1'
+      }
+    }
+
+    const routeRank = (r: { path: string; hash?: string }) => {
+      if (r.path === '/') return r.hash === '#contact' ? 3 : 0
+      if (r.path === '/work') return 1
+      if (r.path.startsWith('/work/')) return 1.5
+      if (r.path.startsWith('/about')) return 2
+      return 0
+    }
+
+    router.beforeEach((to, from) => {
+      if (to.path !== from.path) {
+        document.documentElement.classList.toggle('nav-reverse', routeRank(to) < routeRank(from))
+        startTransitionFreeze()
+      }
+    })
+
+    nuxtApp.hook('page:start', startTransitionFreeze)
+
+    nuxtApp.hook('page:finish', () => {
       window.clearTimeout(fallbackTimer)
-      fallbackTimer = window.setTimeout(refreshAfterNavigation, 1500)
+      fallbackTimer = window.setTimeout(resetScrollOnLand, 1500)
     })
 
     nuxtApp.hook('page:transition:finish', () => {
       window.clearTimeout(fallbackTimer)
-      refreshAfterNavigation()
+      resetScrollOnLand()
     })
   }
 

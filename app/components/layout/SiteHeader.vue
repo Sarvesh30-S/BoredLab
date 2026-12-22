@@ -22,15 +22,18 @@ const onHomeClick = (e: MouseEvent) => {
 
 const onNavClick = (to: string, e: MouseEvent) => {
   isMobileNavOpen.value = false
-  if (to === '/') {
+  if (to === '/' || to === '/#contact') {
     bookIntroPlayed.value = true
     if (route.path === '/') {
       e.preventDefault()
-      scrollTo(0, { duration: 0.9, force: true })
+      nextTick(() => {
+        if (to === '/#contact') {
+          scrollTo(Math.max(0, document.documentElement.scrollHeight - window.innerHeight), { duration: 1.2, force: true })
+        } else {
+          scrollTo(0, { duration: 0.9, force: true })
+        }
+      })
     }
-  } else if (to === '/contact' && route.path === '/contact') {
-    e.preventDefault()
-    scrollTo(Math.max(0, document.documentElement.scrollHeight - window.innerHeight), { duration: 1.2, force: true })
   }
 }
 
@@ -38,13 +41,17 @@ const navItems = [
   { label: 'Home', to: '/' },
   { label: 'Our Work', to: '/work' },
   { label: 'About', to: '/about' },
-  { label: 'Contact', to: '/contact' },
+  { label: 'Contact', to: '/#contact' },
 ]
 
 // Desktop nav bar links (same as the phone menu).
 const deskItems = navItems
 
-const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
+const isActive = (to: string) => {
+  if (to === '/') return route.path === '/' && route.hash !== '#contact'
+  if (to === '/#contact') return route.path === '/' && route.hash === '#contact'
+  return route.path.startsWith(to)
+}
 
 const toggleMobileNav = () => {
   isMobileNavOpen.value = !isMobileNavOpen.value
@@ -143,6 +150,8 @@ onBeforeUnmount(() => {
             <NuxtLink
               :to="item.to"
               class="link link--has-dot nav-item__link"
+              :class="{ 'nav-item__link--active': isActive(item.to) }"
+              :aria-current="isActive(item.to) ? 'page' : undefined"
               @click="onNavClick(item.to, $event)"
             >
               <span class="dot dot--8 dot--red dot--filled" aria-hidden="true" />
@@ -240,7 +249,7 @@ onBeforeUnmount(() => {
 
 .header-logo__mark {
   height: 100%;
-  transition: opacity 0.35s var(--ease-expo-out);
+  transition: opacity 0.38s var(--ease-expo-out);
   width: 100%;
 }
 
@@ -511,8 +520,7 @@ onBeforeUnmount(() => {
 
 .link:hover .dot,
 .link:focus-visible .dot,
-.link.router-link-active .dot,
-.link.router-link-exact-active .dot {
+.nav-item__link--active .dot {
   color: var(--c-ink);
   transform: scale(1);
 }
@@ -544,6 +552,7 @@ onBeforeUnmount(() => {
 
 .desk-nav__list {
   align-items: center;
+  background: transparent;
   display: flex;
   list-style: none;
   margin: 0;
@@ -560,23 +569,22 @@ onBeforeUnmount(() => {
   font-weight: 500;
   letter-spacing: 0.08em;
   line-height: 1;
-  text-decoration: none;
-}
-
-.desk-nav__link {
   padding: 0.6rem 0;
+  text-decoration: none;
 }
 
 .desk-nav__link.link--has-dot {
   column-gap: 0.5vw;
 }
 
-/* Current page keeps its signal dot; others show it on hover. */
-.desk-nav__link .dot {
+/* Current page keeps its signal dot; others show it on hover only. */
+.desk-nav__link.router-link-active .dot,
+.desk-nav__link.router-link-exact-active .dot {
   color: var(--c-signal);
+  transform: scale(0);
 }
 
-.desk-nav__link--active .dot,
+.desk-nav__link.desk-nav__link--active .dot,
 .desk-nav__link:hover .dot,
 .desk-nav__link:focus-visible .dot {
   color: var(--c-signal);

@@ -170,9 +170,6 @@ useScrollTrigger(
               <h2 class="home-featured-work-asset__title h2--s letter-N">
                 {{ item.title }}
               </h2>
-              <div class="home-featured-work-asset__cta">
-                <ArrowLink :to="item.slug" label="View project" />
-              </div>
             </div>
             <FieldGuide />
           </div>
@@ -194,6 +191,7 @@ useScrollTrigger(
                   :autoplay-in-view="false"
                   :loop="true"
                   :muted="true"
+                  :preview="true"
                 />
               </figure>
             </NuxtLink>
@@ -270,7 +268,7 @@ useScrollTrigger(
   .home-featured-work-asset__title-wrapper {
     height: auto;
     padding-bottom: unset;
-    padding-top: 2.31481vw;
+    padding-top: 6.4vw;
   }
 }
 
@@ -308,7 +306,7 @@ useScrollTrigger(
 
 @media (min-width: 1024px) {
   .home-featured-work-asset__fig-wrapper {
-    top: 16%;
+    top: 23%;
   }
 }
 

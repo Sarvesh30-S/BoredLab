@@ -4,17 +4,19 @@
 
 /* Default rotated-sheet page transition (mode: in-out) */
 .page-enter-active {
-  left: 0;
-  position: fixed;
-  top: 0;
+  background-color: var(--c-paper) !important;
+  box-shadow: 0 -24px 60px rgba(11, 11, 11, 0.14);
+  left: 0 !important;
+  position: fixed !important;
+  top: 0 !important;
   transform-origin: top right;
-  transition: transform 0.8s var(--ease-page);
-  width: 100%;
-  z-index: var(--z-page-enter);
+  transition: transform 0.8s var(--ease-page) !important;
+  width: 100% !important;
+  z-index: var(--z-page-enter) !important;
   /* Only the first screen of the incoming page is ever visible while it
      slides in: clip it so the browser paints one viewport, not the whole page */
-  height: 100lvh;
-  overflow: hidden;
+  height: 100lvh !important;
+  overflow: hidden !important;
 }
 
 .page-enter-from {
@@ -22,14 +24,32 @@
 }
 
 .page-leave-active {
-  position: relative;
+  position: relative !important;
   transform-origin: center top;
-  transition: transform 0.78s var(--ease-page);
-  z-index: -2;
+  transition: transform 0.78s var(--ease-page) !important;
+  z-index: 1 !important;
 }
 
 .page-leave-to {
   transform: translateY(-25lvh) rotate(4deg);
+}
+
+/* Reverse sequence (e.g. Contact -> About -> Our Work -> Home): sheet drops in from top */
+html.nav-reverse .page-enter-active {
+  box-shadow: 0 24px 60px rgba(11, 11, 11, 0.14);
+  transform-origin: bottom left;
+}
+
+html.nav-reverse .page-enter-from {
+  transform: translate(10%, -105lvh) rotate(4deg);
+}
+
+html.nav-reverse .page-leave-active {
+  transform-origin: center bottom;
+}
+
+html.nav-reverse .page-leave-to {
+  transform: translateY(25lvh) rotate(-4deg);
 }
 
 .transition-overlay {

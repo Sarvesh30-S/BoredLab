@@ -38,7 +38,7 @@ function ratioLabel(w: number, h: number) {
   <section class="module-films gutters">
     <p class="section-title p7 ttu fw440">/ THE CAMPAIGN</p>
     <h2 class="h1 module-films__title">
-      The Films<small class="module-films__count p3">[{{ total }}]</small>
+      The Films
     </h2>
 
     <ul class="module-films__list">

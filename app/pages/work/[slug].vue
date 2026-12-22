@@ -21,7 +21,10 @@ useHead({
   <main class="route-case-study">
     <CaseHero :project="project" />
 
-    <!-- Intro + Single-Column Credits Stack (matching reference .case-intro) -->
+    <EclipseCaseStudy v-if="project.slug === 'eclipse-solaire'" :project="project" />
+
+    <template v-else>
+      <!-- Intro + Single-Column Credits Stack (matching reference .case-intro) -->
     <section id="case-intro" class="case-intro gutters">
       <div class="intro">
         <h3 class="intro__title h3">{{ project.intro }}</h3>
@@ -96,7 +99,8 @@ useHead({
           </span>
         </p>
       </section>
-    </div>
+      </div>
+    </template>
 
     <!-- Next Project Tilted Acetate Card (true page end, matching reference) -->
     <CaseNext :next-project="nextProject" />

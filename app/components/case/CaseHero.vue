@@ -117,22 +117,12 @@ useScrollTrigger(
           </figure>
         </div>
 
-        <!-- Red acetate sheet: bottom-anchored, 77.4% tall, 87.847% wide (desktop) -->
-        <div ref="acetateRef" class="case-hero__acetate acetate" aria-hidden="true" />
+        <!-- Clean transparent gradient overlay (no yellow acetate layer) -->
+        <div ref="acetateRef" class="case-hero__acetate" aria-hidden="true" />
 
         <!-- Content overlay inside the lower-right acetate sheet -->
         <div ref="contentRef" class="case-hero__content">
           <div class="case-hero__top">
-            <div class="case-hero__slate p7 ttu fw440 slash-light">
-              <span>24FPS</span>
-              <span>{{ project.category }}</span>
-              <span>&bull; {{ project.duration }}</span>
-              <span>{{ project.year }}</span>
-              <span>BOREDLABS &copy; MMXXVI</span>
-            </div>
-
-            <h1 class="h1 case-hero__title">{{ project.title }}</h1>
-
             <button
               v-if="!project.hiddenModules?.includes('crew')"
               type="button"
@@ -144,11 +134,7 @@ useScrollTrigger(
           </div>
 
           <div class="case-hero__bottom">
-            <a href="#case-intro" class="case-hero__down" aria-label="Scroll down to brief">
-              <svg viewBox="0 0 19 22" fill="currentColor" aria-hidden="true">
-                <path d="M2.12 10.392 9.384 17.624l7.232-7.264 1.76 1.696-8.992 8.992-8.992-8.96zM10.696.568v18.4H8.04V.568z" />
-              </svg>
-            </a>
+            <h1 class="h1 case-hero__title">{{ project.title }}</h1>
           </div>
         </div>
       </div>
@@ -237,15 +223,8 @@ useScrollTrigger(
   }
 }
 
-/* Clone strip below the sheet so no gap shows while it tilts up on scroll. */
 .case-hero__acetate::after {
-  background-color: inherit;
-  content: '';
-  height: 18rem;
-  left: 0;
-  position: absolute;
-  right: 0;
-  top: 100%;
+  display: none;
 }
 
 .case-hero__content {
@@ -289,8 +268,22 @@ useScrollTrigger(
 }
 
 .case-hero__title {
+  bottom: 2.4rem;
   color: var(--c-paper);
-  max-width: 100%;
+  left: 1.6rem;
+  margin: 0;
+  max-width: calc(100% - 3.2rem);
+  position: absolute;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.28);
+  z-index: 3;
+}
+
+@media (min-width: 1024px) {
+  .case-hero__title {
+    bottom: 2.4vw;
+    left: 1.6vw;
+    max-width: calc(100% - 3.2vw);
+  }
 }
 
 .case-hero__down {

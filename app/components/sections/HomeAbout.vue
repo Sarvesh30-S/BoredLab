@@ -8,23 +8,44 @@ const studioPhotos = [
   { slotId: 'IMG-HOME-STUDIO-02' },
 ]
 
-const scopeLeft = [
-  { label: '01 THE FILM', to: '/about' },
-  { label: '02 THE CREATIVE PROCESS', to: '/about' },
-  { label: '03 THE DELIVERABLES', to: '/about' },
-  { label: '04 THE COMMERCIALS', to: '/about' },
+interface StudioStage {
+  num: string
+  title: string
+  summary: string
+  specs: string[]
+}
+
+const studioStages: StudioStage[] = [
+  {
+    num: '01',
+    title: 'THE FILM',
+    summary: 'Locked narrative architecture, pacing, and world-building before a single frame renders.',
+    specs: ['Duration & Shots', 'Locations & Characters'],
+  },
+  {
+    num: '02',
+    title: 'THE CREATIVE PROCESS',
+    summary: 'Scene-by-scene storyboards, look-dev tests, and visual direction approved upfront.',
+    specs: ['Concept & Script', 'Storyboard & Previews'],
+  },
+  {
+    num: '03',
+    title: 'THE DELIVERABLES',
+    summary: 'Multi-ratio masters finished in cinema-grade post with zero shoot bottlenecks.',
+    specs: ['Approval Milestones', 'Final Formats & Ratios'],
+  },
+  {
+    num: '04',
+    title: 'THE COMMERCIALS',
+    summary: 'Localized audio, voiceover, and cutdowns delivered on a predictable studio timeline.',
+    specs: ['Audio & Languages', 'Delivery Schedule'],
+  },
 ]
 
-const scopeRight = [
-  'DURATION & SHOTS',
-  'LOCATIONS & CHARACTERS',
-  'CONCEPT & SCRIPT',
-  'STORYBOARD & PREVIEWS',
-  'APPROVAL MILESTONES',
-  'FINAL FORMATS & RATIOS',
-  'AUDIO & LANGUAGES',
-  'DELIVERY SCHEDULE',
-]
+const activeStageIdx = ref<number | null>(null)
+const activeStage = computed(() =>
+  activeStageIdx.value !== null ? studioStages[activeStageIdx.value] ?? null : null,
+)
 
 useScrollTrigger(
   ({ gsap }) => {
@@ -61,8 +82,8 @@ useScrollTrigger(
 <template>
   <section ref="sectionRef" class="home-about">
     <div class="home-about__header gutters">
-      <p class="section-title p7 ttu fw440">/ MAKE YOUR MARK</p>
-      <h2 class="h1 letter-T">The Studio</h2>
+      <p class="section-title p7 ttu fw440">/ AI FILM STUDIO</p>
+      <h2 class="h1 letter-T">The AI Studio</h2>
     </div>
 
     <div class="home-about__grid grid">
@@ -78,26 +99,63 @@ useScrollTrigger(
       </div>
 
       <div class="home-about__content">
-        <p class="section-title p7 ttu fw440">/ WORKING MODEL</p>
+        <p class="section-title p7 ttu fw440">/ AI PRODUCTION ENVIRONMENT</p>
         <div class="p2 home-about__copy">
           <p>
-            A clear scope. A defined process. No guesswork. Every Boredlabs project starts with an
-            agreed brief and production scope.
+            Every film is directed inside our AI studio environment, storyboarded scene by scene,
+            synthesized through custom generative pipelines, and finished with cinema-grade
+            post-production. No guesswork, no physical shoot bottlenecks.
           </p>
+          <a
+            href="https://www.theboredmonkey.com/studio"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="home-about__studio-link p7 ttu fw440"
+          >
+            Visit TheBoredMonkey Studio ↗
+          </a>
         </div>
 
-        <p class="section-title p7 ttu fw440">/ PRODUCTION SCOPE</p>
-        <div class="home-about__awards p6 ttu">
-          <ul>
-            <li v-for="item in scopeLeft" :key="item.label">
-              <NuxtLink :to="item.to">{{ item.label }}</NuxtLink>
-            </li>
-          </ul>
-          <ul>
-            <li v-for="item in scopeRight" :key="item">
-              {{ item }}
-            </li>
-          </ul>
+        <div
+          class="director-slate"
+          @mouseleave="activeStageIdx = null"
+        >
+          <div class="director-slate__meta p7 ttu fw440">
+            <span>/ PRODUCTION SCOPE</span>
+            <span>{{ activeStage ? `${activeStage.num} / 0${studioStages.length}` : `0${studioStages.length}` }}</span>
+          </div>
+
+          <div class="director-slate__rows" role="tablist" aria-label="Production scope stages">
+            <button
+              v-for="(stage, idx) in studioStages"
+              :key="stage.num"
+              type="button"
+              role="tab"
+              :aria-selected="activeStageIdx === idx"
+              class="slate-row"
+              :class="{ 'is-active': activeStageIdx === idx }"
+              @click="activeStageIdx = activeStageIdx === idx ? null : idx"
+              @mouseenter="activeStageIdx = idx"
+            >
+              <span class="slate-row__ghost" aria-hidden="true">{{ stage.num }}</span>
+              <div class="slate-row__head">
+                <span class="slate-row__num p7 fw440">{{ stage.num }}</span>
+                <span class="slate-row__title p4 ttu fw500">{{ stage.title }}</span>
+                <span class="slate-row__tag p7 ttu fw440">
+                  {{ stage.specs[0] }}
+                </span>
+              </div>
+
+              <div class="slate-row__body">
+                <div class="slate-row__body-inner">
+                  <p class="slate-row__summary p6">{{ stage.summary }}</p>
+                  <div class="slate-row__specs p7 ttu fw440">
+                    <span>{{ stage.specs.join('  /  ') }}</span>
+                  </div>
+                </div>
+              </div>
+            </button>
+          </div>
         </div>
 
         <div class="home-about__quote-wrapper">
@@ -207,76 +265,174 @@ useScrollTrigger(
   }
 }
 
-@media (min-width: 768px) {
-  .home-about__awards {
-    column-gap: 0.8rem;
-    display: flex;
-  }
+.home-about__studio-link {
+  border-bottom: 1px solid currentColor;
+  display: inline-block;
+  letter-spacing: 0.04em;
+  margin-top: 2rem;
+  padding-bottom: 0.2rem;
+  transition: opacity 0.2s ease;
 }
 
-@media (min-width: 1024px) {
-  .home-about__awards {
-    column-gap: 0.46296vw;
-  }
+.home-about__studio-link:hover {
+  opacity: 0.65;
 }
 
-.home-about__awards ul {
-  display: flex;
-  flex: 0 0 50%;
-  flex-direction: column;
-  row-gap: 0.11574vw;
-}
-
-.home-about__awards a {
+.director-slate {
+  border-bottom: 1px solid #0b0b0b;
+  border-top: 1px solid #0b0b0b;
   position: relative;
 }
 
-.home-about__awards a::after {
-  background-color: currentColor;
-  bottom: 0.2rem;
-  content: '';
-  height: 0.1rem;
-  left: 0;
-  position: absolute;
+@media (min-width: 1024px) {
+  .director-slate {
+    max-width: 37.26852vw;
+  }
+}
+
+.director-slate__meta {
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-ink) 16%, transparent);
+  display: flex;
+  justify-content: space-between;
+  padding: 1rem 0;
+}
+
+.director-slate__rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.slate-row {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-ink) 14%, transparent);
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  padding: 1.35rem 0;
+  position: relative;
+  text-align: left;
+  transition: background-color 0.35s ease, padding 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   width: 100%;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .home-about__awards a::after {
-    transition: transform 0.8s var(--ease-expo-out);
-  }
+.slate-row:last-child {
+  border-bottom: 0;
 }
 
-@media (min-width: 1024px) {
-  .home-about__awards a::after {
-    bottom: 0;
-  }
+.slate-row.is-active {
+  background: transparent;
+  padding: 1.6rem 0;
 }
 
-@media (hover: hover) {
-  .home-about__awards a::after {
-    transform: scaleX(1);
-    transform-origin: left;
-  }
+.slate-row__ghost {
+  color: color-mix(in srgb, var(--c-ink) 5%, transparent);
+  font-size: 7.4rem;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.85;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 1rem;
+  top: 0.8rem;
+  transform: translateX(1.6rem);
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  .home-about__awards a:hover::after {
-    transform: scaleX(0);
-    transform-origin: right;
-  }
+.slate-row.is-active .slate-row__ghost {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.slate-row__head {
+  align-items: baseline;
+  display: grid;
+  gap: 1.2rem;
+  grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+  position: relative;
+  z-index: 1;
+}
+
+.slate-row__num {
+  opacity: 0.45;
+  transition: opacity 0.25s ease, color 0.25s ease;
+}
+
+.slate-row.is-active .slate-row__num {
+  opacity: 1;
+}
+
+.slate-row__title {
+  letter-spacing: -0.02em;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.slate-row.is-active .slate-row__title {
+  transform: translateX(0.4rem);
+}
+
+.slate-row__tag {
+  color: color-mix(in srgb, var(--c-ink) 45%, transparent);
+  transition: opacity 0.25s ease;
+}
+
+.slate-row.is-active .slate-row__tag {
+  opacity: 0;
+}
+
+.slate-row__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  position: relative;
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1;
+}
+
+.slate-row.is-active .slate-row__body {
+  grid-template-rows: 1fr;
+}
+
+.slate-row__body-inner {
+  overflow: hidden;
+  padding-left: 4.4rem;
+}
+
+.slate-row__summary {
+  line-height: 1.45;
+  margin: 0.9rem 0 1.1rem;
+  max-width: 44rem;
+  opacity: 0.86;
+}
+
+.slate-row__specs {
+  align-items: center;
+  color: color-mix(in srgb, var(--c-ink) 65%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  letter-spacing: 0.04em;
 }
 
 .home-about__quote-wrapper {
   display: flex;
   flex-direction: column;
-  padding-top: 6.4rem;
+  padding-top: 5.2rem;
   row-gap: 0.3rem;
 }
 
 @media (min-width: 1024px) {
   .home-about__quote-wrapper {
-    padding-top: 3.7037vw;
+    max-width: 37.26852vw;
+    padding-top: 3.4vw;
     row-gap: 0.34722vw;
   }
+}
+
+.home-about__quote {
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .home-about__author {

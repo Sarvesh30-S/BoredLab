@@ -41,7 +41,7 @@ export const WORK_FILMS: WorkFilm[] = [
   { file: 'neeman-indian-culture', project: 'neeman', title: 'Indian Culture', width: 1280, height: 720, duration: '00:17' },
 
   // Upstox: 2 campaign films
-  { file: 'upstox-us-stock', project: 'upstox', title: 'US Stocks: Main Film', width: 1920, height: 1080, duration: '00:41' },
+  { file: 'upstox-us-stock', project: 'upstox', title: 'US Stocks: Main Film', width: 1920, height: 1080, duration: '00:37' },
   { file: 'upstox-traders-assemble', project: 'upstox', title: 'Traders Assemble', width: 1920, height: 1080, duration: '00:37', note: 'Hindi, captioned' },
 
   // The Funeral: original AI short film

@@ -15,6 +15,7 @@ const props = withDefaults(
     controls?: boolean
     loading?: 'lazy' | 'eager'
     overscan?: boolean
+    preview?: boolean
   }>(),
   {
     aspectRatio: undefined,
@@ -28,6 +29,7 @@ const props = withDefaults(
     controls: false,
     loading: 'lazy',
     overscan: false,
+    preview: false,
   },
 )
 
@@ -47,7 +49,8 @@ const resolveMediaUrl = (url: string | null | undefined): string | null => {
   if (
     normalizedMediaBase.value &&
     url.startsWith('/media/work/') &&
-    url.endsWith('.mp4')
+    url.endsWith('.mp4') &&
+    !url.includes('upstox-us-stock')
   ) {
     // GitHub Releases serves assets flat by filename under /releases/download/<tag>/
     if (normalizedMediaBase.value.includes('/releases/download/')) {
@@ -95,6 +98,7 @@ const resolvedRenditions = computed(() => {
         :loop="loop"
         :muted="muted"
         :controls="controls"
+        :preview="preview"
       />
       <BaseImage
         v-else

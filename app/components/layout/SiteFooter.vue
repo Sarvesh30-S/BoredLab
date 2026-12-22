@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { resolveComponent } from 'vue'
-
 withDefaults(
   defineProps<{
     hasCta?: boolean
+    variant?: 'contact' | 'nav'
   }>(),
   {
     hasCta: true,
+    variant: 'contact',
   },
 )
 
-const NuxtLinkComp = resolveComponent('NuxtLink')
-const route = useRoute()
+const navLinks = [
+  { num: '01', label: 'Home', sub: 'Back to stage', to: '/' },
+  { num: '02', label: 'About', sub: 'The AI studio', to: '/about' },
+  { num: '03', label: 'Contact', sub: 'Start a project', to: '/#contact' },
+]
+
 const { scrollTo } = useLenis()
 const { setTheme } = useHeaderTheme()
 const year = new Date().getFullYear()
@@ -30,16 +34,8 @@ const marqueeItems = [
   'Vertical Concepts',
 ]
 
-const navLinks = [
-  { label: 'Home', to: '/' },
-  { label: 'Our Work', to: '/work' },
-  { label: 'About', to: '/about' },
-  { label: 'Contact', to: '/contact' },
-]
-
 const socialLinks = [
   { label: 'Instagram', href: '#instagram' },
-  { label: 'YouTube', href: '#youtube' },
   { label: 'LinkedIn', href: '#linkedin' },
   { label: 'X / Twitter', href: '#x' },
 ]
@@ -48,18 +44,34 @@ const onBackToTop = () => {
   scrollTo(0, { duration: 1.2, force: true })
 }
 
-const onNavClick = (to: string, e: MouseEvent) => {
-  if (to === '/' && route.path === '/') {
-    e.preventDefault()
-    scrollTo(0, { duration: 0.9, force: true })
-  } else if (to === '/contact' && route.path === '/contact') {
-    e.preventDefault()
-    scrollTo(Math.max(0, document.documentElement.scrollHeight - window.innerHeight), { duration: 1.2, force: true })
+let inFooter = false
+const syncFooterHeaderTheme = () => {
+  const el = wrapperRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const nowInFooter = rect.top <= 80 && rect.bottom > 0
+  if (nowInFooter) {
+    inFooter = true
+    setTheme('dark')
+  } else if (inFooter) {
+    inFooter = false
+    setTheme('dark')
   }
 }
 
+onMounted(() => {
+  syncFooterHeaderTheme()
+  window.addEventListener('scroll', syncFooterHeaderTheme, { passive: true })
+  window.addEventListener('resize', syncFooterHeaderTheme, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', syncFooterHeaderTheme)
+  window.removeEventListener('resize', syncFooterHeaderTheme)
+})
+
 useScrollTrigger(
-  ({ gsap, ScrollTrigger }) => {
+  ({ gsap }) => {
     if (!wrapperRef.value) return
 
     if (giantTextRef.value) {
@@ -101,113 +113,154 @@ useScrollTrigger(
       )
     }
 
-    ScrollTrigger.create({
-      trigger: wrapperRef.value,
-      start: 'top 15%',
-      end: 'bottom bottom',
-      onEnter: () => setTheme('light'),
-      onEnterBack: () => setTheme('light'),
-      onLeaveBack: () => setTheme('dark'),
-    })
+    syncFooterHeaderTheme()
   },
   { scope: wrapperRef },
 )
 </script>
 
 <template>
-  <div ref="wrapperRef" class="footer-curtain">
-    <footer class="cinematic-footer">
-      <!-- Ambient Aurora Glow & Grid Background -->
+  <div class="footer-shell">
+    <!-- Stitched Seam Marquee directly against the bottom of the section above (ReelPlayer) -->
+    <div class="footer-marquee" aria-hidden="true">
+      <div class="footer-marquee__track">
+        <div v-for="copy in 2" :key="copy" class="footer-marquee__group">
+          <template v-for="(item, idx) in marqueeItems" :key="`${copy}-${idx}`">
+            <span class="footer-marquee__text">{{ item }}</span>
+            <span class="footer-marquee__star" :class="{ 'footer-marquee__star--soft': idx % 2 === 1 }">✦</span>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <div id="contact" ref="wrapperRef" class="footer-curtain">
+      <footer class="cinematic-footer">
+      <!-- Ambient Aurora Glow & Interactive DotGrid Background -->
       <div class="footer-aurora" aria-hidden="true" />
-      <div class="footer-bg-grid" aria-hidden="true" />
+      <div class="footer-bg-dots" aria-hidden="true">
+        <LazyDotGrid
+          base-color="#e3ad20"
+          active-color="#0b0b0b"
+          shape="circle"
+          :dot-size="4"
+          :gap="22"
+          :proximity="140"
+          :strength="0.9"
+          :bounce="0.6"
+          :tension="0.35"
+          :return-duration="0.8"
+          :shock-radius="280"
+          :shock-strength="4"
+          :swell="0.8"
+          :stretch="0.5"
+          :glow="0.3"
+          :fade="0.18"
+          :opacity="0.7"
+          :intro="false"
+        />
+      </div>
 
       <!-- Giant Parallax Watermark -->
       <div ref="giantTextRef" class="footer-giant-bg-text" aria-hidden="true">
         <BrandLogo class="footer-giant-bg-text__logo" />
       </div>
 
-      <!-- 1. Diagonal Sleek Marquee -->
-      <div class="footer-marquee" aria-hidden="true">
-        <div class="footer-marquee__track">
-          <div v-for="copy in 2" :key="copy" class="footer-marquee__group">
-            <template v-for="(item, idx) in marqueeItems" :key="`${copy}-${idx}`">
-              <span class="footer-marquee__text">{{ item }}</span>
-              <span class="footer-marquee__star" :class="{ 'footer-marquee__star--soft': idx % 2 === 1 }">✦</span>
-            </template>
-          </div>
-        </div>
-      </div>
-
       <!-- 2. Main Center Content -->
       <div class="footer-center">
-        <h2 ref="headingRef" class="footer-heading footer-text-glow">
-          Let’s Talk
-        </h2>
+        <template v-if="variant === 'nav'">
+          <p class="footer-eyebrow">/ CONTINUE EXPLORING</p>
+          <h2 ref="headingRef" class="footer-heading footer-text-glow">
+            Where Next
+          </h2>
 
-        <div ref="linksRef" class="footer-links">
-          <!-- Primary Contact Pills -->
-          <div class="footer-links__row footer-links__row--primary">
-            <MagneticButton
-              as="a"
-              href="mailto:monu@theboredmonkey.com"
-              class="footer-glass-pill footer-pill--primary"
-            >
-              <svg class="footer-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="2" />
-                <path d="m3 7 9 6 9-6" />
-              </svg>
-              <span>monu@theboredmonkey.com</span>
-            </MagneticButton>
+          <div ref="linksRef" class="footer-links">
+            <nav class="footer-links__row footer-links__row--nav" aria-label="Footer navigation">
+              <NuxtLink
+                v-for="item in navLinks"
+                :key="item.to"
+                :to="item.to"
+                class="footer-nav-card"
+              >
+                <span class="footer-nav-card__top">
+                  <span class="footer-nav-card__num">{{ item.num }}</span>
+                  <svg class="footer-nav-card__arrow" viewBox="0 0 22 19" fill="currentColor" aria-hidden="true">
+                    <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
+                  </svg>
+                </span>
+                <span class="footer-nav-card__label">{{ item.label }}</span>
+                <span class="footer-nav-card__sub">{{ item.sub }}</span>
+              </NuxtLink>
+            </nav>
 
-            <MagneticButton
-              as="a"
-              href="tel:+919004254057"
-              class="footer-glass-pill footer-pill--primary"
-            >
-              <svg class="footer-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
-              </svg>
-              <span>+91 9004254057</span>
-            </MagneticButton>
-
-            <MagneticButton
-              v-if="hasCta"
-              :as="NuxtLinkComp"
-              to="/contact"
-              class="footer-glass-pill footer-pill--primary footer-pill--accent"
-            >
-              <span class="footer-pill__dot" aria-hidden="true" />
-              <span>Start a Project</span>
-              <svg class="footer-pill__arrow" viewBox="0 0 22 19" fill="currentColor" aria-hidden="true">
-                <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
-              </svg>
-            </MagneticButton>
+            <!-- Secondary Social Pills -->
+            <div class="footer-links__row footer-links__row--secondary">
+              <a
+                v-for="s in socialLinks"
+                :key="s.label"
+                :href="s.href"
+                class="footer-glass-pill footer-pill--secondary"
+              >
+                {{ s.label }}
+              </a>
+            </div>
           </div>
+        </template>
 
-          <!-- Secondary Navigation & Social Pills -->
-          <div class="footer-links__row footer-links__row--secondary">
-            <MagneticButton
-              v-for="item in navLinks"
-              :key="item.to"
-              :as="NuxtLinkComp"
-              :to="item.to"
-              class="footer-glass-pill footer-pill--secondary"
-              @click="onNavClick(item.to, $event)"
-            >
-              {{ item.label }}
-            </MagneticButton>
+        <template v-else>
+          <h2 ref="headingRef" class="footer-heading footer-text-glow">
+            Let’s Talk
+          </h2>
 
-            <MagneticButton
-              v-for="s in socialLinks"
-              :key="s.label"
-              as="a"
-              :href="s.href"
-              class="footer-glass-pill footer-pill--secondary"
-            >
-              {{ s.label }}
-            </MagneticButton>
+          <div ref="linksRef" class="footer-links">
+            <!-- Primary Contact Pills -->
+            <div class="footer-links__row footer-links__row--primary">
+              <a
+                href="mailto:monu@theboredmonkey.com"
+                class="footer-glass-pill footer-pill--primary"
+              >
+                <svg class="footer-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="m3 7 9 6 9-6" />
+                </svg>
+                <span>monu@theboredmonkey.com</span>
+              </a>
+
+              <a
+                href="tel:+919004254057"
+                class="footer-glass-pill footer-pill--primary"
+              >
+                <svg class="footer-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                </svg>
+                <span>+91 9004254057</span>
+              </a>
+
+              <a
+                v-if="hasCta"
+                href="mailto:monu@theboredmonkey.com?subject=Start%20a%20Project"
+                class="footer-glass-pill footer-pill--primary footer-pill--accent"
+              >
+                <span class="footer-pill__dot" aria-hidden="true" />
+                <span>Start a Project</span>
+                <svg class="footer-pill__arrow" viewBox="0 0 22 19" fill="currentColor" aria-hidden="true">
+                  <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
+                </svg>
+              </a>
+            </div>
+
+            <!-- Secondary Social Pills -->
+            <div class="footer-links__row footer-links__row--secondary">
+              <a
+                v-for="s in socialLinks"
+                :key="s.label"
+                :href="s.href"
+                class="footer-glass-pill footer-pill--secondary"
+              >
+                {{ s.label }}
+              </a>
+            </div>
           </div>
-        </div>
+        </template>
       </div>
 
       <!-- 3. Bottom Bar / Credits -->
@@ -215,7 +268,7 @@ useScrollTrigger(
         <div class="footer-bottom__copy">
           <span>THE BORED LAB &copy; {{ year }}</span>
           <span class="footer-bottom__sep" aria-hidden="true">/</span>
-          <NuxtLink to="/contact" class="footer-bottom__link">Privacy</NuxtLink>
+          <span class="footer-bottom__link">Privacy</span>
         </div>
 
         <MagneticButton
@@ -231,26 +284,38 @@ useScrollTrigger(
         </MagneticButton>
       </div>
     </footer>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.footer-shell {
+  background: var(--c-signal);
+  clip-path: polygon(0 3.5vw, 100% 0, 100% 100%, 0 100%);
+  margin-top: -3.5vw;
+  overflow: hidden;
+  padding-top: calc(3.5vw + 3.4rem);
+  position: relative;
+  width: 100%;
+  z-index: 4;
+}
+
 .footer-curtain {
   clip-path: polygon(0% 0, 100% 0%, 100% 100%, 0 100%);
-  height: 100vh;
-  height: 100svh;
+  height: 78vh;
+  height: 78svh;
   position: relative;
   width: 100%;
   z-index: 4;
 }
 
 .cinematic-footer {
-  /* Site palette: ink sheet, paper type, signal accent. */
-  --f-bg: var(--c-ink);
-  --f-fg: var(--c-paper);
-  --f-muted: color-mix(in srgb, var(--c-paper) 62%, transparent);
-  --f-accent: var(--c-signal);
-  --pill-border: color-mix(in srgb, var(--c-paper) 24%, transparent);
+  /* Site palette: signal yellow sheet, ink type. */
+  --f-bg: var(--c-signal);
+  --f-fg: var(--c-ink);
+  --f-muted: color-mix(in srgb, var(--c-ink) 72%, transparent);
+  --f-accent: var(--c-ink);
+  --pill-border: color-mix(in srgb, var(--c-ink) 28%, transparent);
 
   background-color: var(--f-bg);
   bottom: 0;
@@ -258,8 +323,8 @@ useScrollTrigger(
   display: flex;
   flex-direction: column;
   font-family: var(--font-sans);
-  height: 100vh;
-  height: 100svh;
+  height: 86vh;
+  height: 86svh;
   justify-content: space-between;
   left: 0;
   overflow: hidden;
@@ -269,8 +334,8 @@ useScrollTrigger(
 }
 
 .cinematic-footer ::selection {
-  background-color: var(--f-accent);
-  color: #0b0b0b;
+  background-color: var(--c-ink);
+  color: var(--c-signal);
 }
 
 /* Ambient Aurora & Grid */
@@ -298,8 +363,8 @@ useScrollTrigger(
   animation: footer-breathe 8s ease-in-out infinite alternate;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(254, 197, 45, 0.16) 0%,
-    rgba(244, 241, 234, 0.06) 42%,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 240, 180, 0.12) 42%,
     transparent 70%
   );
   border-radius: 50%;
@@ -313,14 +378,8 @@ useScrollTrigger(
   z-index: 0;
 }
 
-.footer-bg-grid {
-  background-image:
-    linear-gradient(to right, rgba(244, 241, 234, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(244, 241, 234, 0.035) 1px, transparent 1px);
-  background-size: 60px 60px;
+.footer-bg-dots {
   inset: 0;
-  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
   pointer-events: none;
   position: absolute;
   z-index: 0;
@@ -330,7 +389,7 @@ useScrollTrigger(
 /* The brand logo as a faint watermark, sunk slightly below the bottom edge. */
 .footer-giant-bg-text {
   bottom: -3vw;
-  color: var(--c-paper);
+  color: var(--c-ink);
   left: 50%;
   line-height: 0;
   pointer-events: none;
@@ -344,22 +403,22 @@ useScrollTrigger(
 .footer-giant-bg-text__logo {
   display: block;
   height: auto;
-  opacity: 0.06;
+  opacity: 0.08;
   width: 96vw;
 }
 
-/* Diagonal Marquee */
+/* Slanted Seam Marquee (-2deg, stitched along the exact 3.5vw -> 0 diagonal cut) */
 .footer-marquee {
-  background: var(--f-bg);
-  border-bottom: 1px solid var(--pill-border);
-  border-top: 1px solid var(--pill-border);
+  background: var(--c-ink);
+  border-bottom: 1px solid color-mix(in srgb, var(--c-paper) 20%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--c-paper) 20%, transparent);
   left: 0;
   overflow: hidden;
-  padding: 1.1rem 0;
+  padding: 1.05rem 0;
   position: absolute;
-  /* Below the fixed header (logo + menu), even where the band tilts up. */
-  top: 6rem;
+  top: 1.75vw;
   transform: rotate(-2deg) scale(1.06);
+  transform-origin: center center;
   width: 100%;
   z-index: 10;
 }
@@ -367,19 +426,12 @@ useScrollTrigger(
 @media (max-width: 767px) {
   .footer-marquee {
     padding: 0.75rem 0;
-    top: 5.6rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .footer-marquee {
-    top: 5vw;
   }
 }
 
 .footer-marquee__track {
   animation: footer-scroll-marquee 40s linear infinite;
-  color: var(--f-muted);
+  color: color-mix(in srgb, var(--c-paper) 62%, transparent);
   display: flex;
   font-size: clamp(1.1rem, 0.75vw, 1.3rem);
   font-weight: 440;
@@ -400,12 +452,12 @@ useScrollTrigger(
 }
 
 .footer-marquee__star {
-  color: var(--f-accent);
-  opacity: 0.85;
+  color: var(--c-signal);
+  opacity: 0.9;
 }
 
 .footer-marquee__star--soft {
-  color: var(--f-fg);
+  color: var(--c-paper);
   opacity: 0.45;
 }
 
@@ -467,7 +519,7 @@ useScrollTrigger(
 /* Flat outline pill: no glass, gradients or shadows. Fills with the signal colour on hover. */
 .footer-glass-pill {
   background: transparent;
-  border: 1px solid var(--pill-border);
+  border: 1px solid transparent;
   border-radius: 9999px;
   color: var(--f-fg);
   text-decoration: none;
@@ -479,9 +531,9 @@ useScrollTrigger(
 
 .footer-glass-pill:hover,
 .footer-glass-pill:focus-visible {
-  background-color: var(--f-accent);
-  border-color: var(--f-accent);
-  color: var(--c-ink);
+  background-color: var(--c-ink);
+  border-color: var(--c-ink);
+  color: var(--c-signal);
 }
 
 .footer-pill--primary {
@@ -494,12 +546,97 @@ useScrollTrigger(
   padding: 1.2rem 2.2rem;
 }
 
+.footer-eyebrow {
+  font-size: 1.15rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  opacity: 0.65;
+  text-transform: uppercase;
+}
+
+.footer-links__row--nav {
+  display: grid;
+  gap: 1.2rem;
+  grid-template-columns: repeat(3, minmax(18rem, 24rem));
+  justify-content: center;
+  width: min(100%, 78rem);
+}
+
+@media (max-width: 767px) {
+  .footer-links__row--nav {
+    grid-template-columns: 1fr;
+    max-width: 34rem;
+  }
+}
+
+.footer-nav-card {
+  border: 1px solid rgba(11, 11, 11, 0.24);
+  border-radius: 1.4rem;
+  color: var(--f-fg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.8rem 2rem;
+  text-align: left;
+  text-decoration: none;
+  transition:
+    background-color 0.4s var(--ease-expo-out),
+    border-color 0.4s var(--ease-expo-out),
+    color 0.4s var(--ease-expo-out),
+    transform 0.4s var(--ease-expo-out);
+}
+
+.footer-nav-card:hover,
+.footer-nav-card:focus-visible {
+  background-color: var(--c-ink);
+  border-color: var(--c-ink);
+  color: var(--c-signal);
+  transform: translateY(-0.3rem);
+}
+
+.footer-nav-card__top {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.footer-nav-card__num {
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  opacity: 0.55;
+}
+
+.footer-nav-card__arrow {
+  height: 1.4rem;
+  transition: transform 0.35s var(--ease-expo-out);
+  width: 1.6rem;
+}
+
+.footer-nav-card:hover .footer-nav-card__arrow,
+.footer-nav-card:focus-visible .footer-nav-card__arrow {
+  transform: translateX(0.35rem);
+}
+
+.footer-nav-card__label {
+  font-size: clamp(2.4rem, 2.2vw, 3.2rem);
+  font-weight: 440;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.footer-nav-card__sub {
+  font-size: 1.25rem;
+  opacity: 0.68;
+}
+
 .footer-pill--accent {
-  border-color: var(--f-accent);
+  border-color: transparent;
 }
 
 .footer-pill__dot {
-  background-color: var(--f-accent);
+  background-color: var(--c-ink);
   border-radius: 50%;
   height: 0.6rem;
   transition: background-color 0.4s var(--ease-expo-out);
@@ -507,7 +644,7 @@ useScrollTrigger(
 }
 
 .footer-pill--accent:hover .footer-pill__dot {
-  background-color: var(--c-ink);
+  background-color: var(--c-signal);
 }
 
 .footer-pill__icon {
@@ -518,15 +655,15 @@ useScrollTrigger(
 }
 
 .footer-pill__arrow {
-  color: var(--f-accent);
+  color: var(--c-ink);
   height: 1.3rem;
-  transition: transform 0.3s ease;
+  transition: transform 0.3s ease, color 0.3s ease;
   width: 1.5rem;
 }
 
 .footer-pill--primary:hover .footer-pill__icon,
 .footer-pill--accent:hover .footer-pill__arrow {
-  color: var(--c-ink);
+  color: var(--c-signal);
 }
 
 .footer-pill--accent:hover .footer-pill__arrow {

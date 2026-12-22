@@ -51,8 +51,26 @@ export function useScrollTrigger(
     ScrollTrigger?.refresh()
   }
 
+  let transitionTimer = 0
+  let unmounted = false
+
+  const isPageTransitioning = useState<boolean>('boredlab-page-transitioning', () => false)
+
   onMounted(async () => {
     await nextTick()
+    if (unmounted) return
+    if (isPageTransitioning.value || document.querySelector('.page-enter-active')) {
+      let started = false
+      const start = () => {
+        if (started || unmounted) return
+        started = true
+        window.clearTimeout(transitionTimer)
+        init()
+      }
+      nuxtApp.hooks.hookOnce('page:transition:finish', start)
+      transitionTimer = window.setTimeout(start, 1000)
+      return
+    }
     init()
   })
 
@@ -65,6 +83,8 @@ export function useScrollTrigger(
   })
 
   onUnmounted(() => {
+    unmounted = true
+    window.clearTimeout(transitionTimer)
     cleanup()
   })
 

@@ -46,23 +46,81 @@ const isVideoRevealed = ref(skipIntroOnNav)
 const isHeroLiquidReady = ref(false)
 const isHeroActive = ref(true)
 const isVideoPaused = ref(false)
-// Scroll progress is pushed straight into the particle canvas (not reactive),
+// Scroll progress is pushed straight into the logo dock (not reactive),
 // so scrolling does not re-render this component every frame.
 let evaporateProgress = 0
+const isDocking = ref(false)
 const particleRef = ref<{ setEvaporate: (v: number) => void } | null>(null)
+let cachedHeaderMark: HTMLElement | null = null
 
-/** Scroll progress at which the hero logo has flown into the header (ParticleWordmark FLY_END). */
+/** Scroll progress at which the hero logo has docked into the header. */
 const LOGO_HANDOFF_AT = 0.57
 // True while the logo is on the hero stage: the header hides its own copy until the hand-off.
 const logoInHero = useState<boolean>('brand-logo-in-hero', () => false)
-const setEvaporate = (p: number) => {
+
+const updateLogoDock = (p: number, scrollProgress: number) => {
+  const docking = p > 0.005
+  if (isDocking.value !== docking) isDocking.value = docking
+
+  const titleEl = titleRef.value
+  const stickyEl = stickyRef.value
+  if (!titleEl || !stickyEl) return
+
+  if (p <= 0.005) {
+    titleEl.style.transform = 'translate(-50%, -50%)'
+    titleEl.style.opacity = ''
+    return
+  }
+
+  if (p >= LOGO_HANDOFF_AT) {
+    titleEl.style.opacity = '0'
+    return
+  }
+
+  if (!cachedHeaderMark || !cachedHeaderMark.isConnected) {
+    cachedHeaderMark = document.querySelector<HTMLElement>('.header-logo__mark')
+  }
+  const targetRect = cachedHeaderMark?.getBoundingClientRect()
+  const stageRect = stickyEl.getBoundingClientRect()
+  const baseW = titleEl.offsetWidth
+  if (!targetRect || targetRect.width < 1 || baseW < 1) return
+
+  const t = Math.min(1, Math.max(0, p / LOGO_HANDOFF_AT))
+  const eased = t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2
+
+  const stageCx = stageRect.left + stageRect.width / 2
+  const stageCy = stageRect.top + stageRect.height / 2
+  const targetCx = targetRect.left + targetRect.width / 2
+  const targetCy = targetRect.top + targetRect.height / 2
+
+  const vx = targetCx - stageCx
+  const vy = targetCy - stageCy
+  const stickyScale = 1 - 0.04 * scrollProgress
+  const rotDeg = 4 * scrollProgress
+  const rad = (rotDeg * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+
+  const localDx = ((vx * cos - vy * sin) / stickyScale) * eased
+  const localDy = ((vx * sin + vy * cos) / stickyScale) * eased
+  const endScale = targetRect.width / baseW / stickyScale
+  const s = 1 + (endScale - 1) * eased
+  const r = rotDeg * eased
+
+  titleEl.style.transform = `translate3d(calc(-50% + ${localDx.toFixed(2)}px), calc(-50% + ${localDy.toFixed(2)}px), 0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`
+  titleEl.style.opacity = t > 0.84 ? ((1 - t) / 0.16).toFixed(3) : '1'
+}
+
+const setEvaporate = (p: number, scrollProgress = p * 0.92) => {
   evaporateProgress = p
-  particleRef.value?.setEvaporate(p)
+  // Keep ParticleWordmark at rest (0) so it never scatters into particles on outro.
+  particleRef.value?.setEvaporate(0)
+  updateLogoDock(p, scrollProgress)
   const inHero = p < LOGO_HANDOFF_AT
   if (logoInHero.value !== inHero) logoInHero.value = inHero
 }
-// The canvas mounts after the intro: give it the current progress.
-watch(particleRef, (pw) => pw?.setEvaporate(evaporateProgress))
+// The canvas mounts after the intro: keep it at rest (0).
+watch(particleRef, (pw) => pw?.setEvaporate(0))
 
 const heroPosterSrc = '/media/video/vid-home-hero-poster.webp'
 const isMobileViewport = ref(false)
@@ -267,10 +325,10 @@ onMounted(async () => {
         g.strokeRef,
         {
           opacity: 0,
-          duration: 0.3,
+          duration: 0.35,
           ease: 'power1.out',
         },
-        2.28,
+        Math.min(2.1, startAt + 0.68),
       )
     }
 
@@ -350,10 +408,10 @@ useScrollTrigger(
           end: 'bottom bottom',
           scrub: true,
           onUpdate: (self) => {
-            setEvaporate(Math.min(1, Math.max(0, self.progress / 0.92)))
+            setEvaporate(Math.min(1, Math.max(0, self.progress / 0.92)), self.progress)
           },
           onLeave: () => {
-            setEvaporate(1)
+            setEvaporate(1, 1)
             isHeroActive.value = false
             videoRef.value?.pause()
           },
@@ -412,34 +470,36 @@ onUnmounted(() => {
     <div ref="stickyRef" class="hero-intro__sticky">
       <!-- Live Hero Layer -->
       <div class="hero-stage" :class="{ 'hero-stage--live': isVideoRevealed }">
-        <img
-          :src="heroPosterSrc"
-          alt=""
-          aria-hidden="true"
-          class="hero-stage__poster"
-          fetchpriority="high"
-          decoding="async"
-        />
-        <video
-          ref="videoRef"
-          :src="heroVideoSrc"
-          :poster="heroPosterSrc"
-          class="hero-stage__video"
-          :class="{ 'hero-stage__video--revealed': isVideoRevealed }"
-          loop
-          muted
-          playsinline
-          :preload="heroVideoPreload"
-          @canplay="onHeroCanPlay"
-          @canplaythrough="onCanPlayThrough"
-          @error="onHeroError"
-        />
+        <div class="hero-stage__media" :class="{ 'hero-stage__media--revealed': isVideoRevealed }">
+          <img
+            :src="heroPosterSrc"
+            alt=""
+            aria-hidden="true"
+            class="hero-stage__poster"
+            fetchpriority="high"
+            decoding="async"
+          />
+          <video
+            ref="videoRef"
+            :src="heroVideoSrc"
+            :poster="heroPosterSrc"
+            class="hero-stage__video"
+            :class="{ 'hero-stage__video--revealed': isVideoRevealed }"
+            loop
+            muted
+            playsinline
+            :preload="heroVideoPreload"
+            @canplay="onHeroCanPlay"
+            @canplaythrough="onCanPlayThrough"
+            @error="onHeroError"
+          />
+        </div>
 
         <div class="hero-title-shade" aria-hidden="true" />
         <h1
           ref="titleRef"
           class="hero-title hero-title--main"
-          :class="{ 'hero-title--liquid': isHeroLiquidReady, 'hero-title--visible': isVideoRevealed }"
+          :class="{ 'hero-title--liquid': isHeroLiquidReady && !isDocking, 'hero-title--visible': isVideoRevealed }"
         >
           <span class="visually-hidden">The Bored Lab</span>
           <BrandLogo class="hero-title__logo" aria-hidden="true" />
@@ -447,9 +507,9 @@ onUnmounted(() => {
         <ParticleWordmark
           v-if="isVideoRevealed"
           logo
-          fly-to=".header-logo__mark"
           color="#f4f1ea"
           accent-color="#fec52d"
+          :class="{ 'hero-particle--docking': isDocking }"
           ref="particleRef"
           @ready="isHeroLiquidReady = true"
         />
@@ -534,6 +594,7 @@ onUnmounted(() => {
                       :transform="g.t"
                       :d="g.d"
                       class="particle-intro__outline"
+                      :class="`particle-intro__outline--${g.part}`"
                       :style="{ strokeWidth: `${introStrokeWidth * 3.4}px` }"
                     />
                     <path
@@ -541,6 +602,7 @@ onUnmounted(() => {
                       :transform="g.t"
                       :d="g.d"
                       class="particle-intro__glow"
+                      :class="`particle-intro__glow--${g.part}`"
                       filter="url(#intro-pen-glow)"
                       :style="{ strokeWidth: `${introStrokeWidth * 5}px` }"
                     />
@@ -589,6 +651,33 @@ onUnmounted(() => {
   overflow: hidden;
   position: absolute;
   width: 100%;
+}
+
+.hero-stage__media {
+  height: 100%;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  transform: translate3d(-16%, 100%, 0) scale(0.94);
+  transform-origin: left bottom;
+  transition:
+    transform 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+  will-change: transform, opacity;
+  z-index: 1;
+}
+
+.hero-stage__media--revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage__media {
+    transform: none;
+    transition: none;
+  }
 }
 
 .hero-stage__poster,
@@ -663,6 +752,11 @@ onUnmounted(() => {
   visibility: hidden;
 }
 
+.hero-particle--docking {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ── Pure Black Particle-Fill Intro ──────────────────────────────────────── */
 .particle-intro {
   background-color: #000000;
@@ -687,11 +781,21 @@ onUnmounted(() => {
   stroke-linejoin: round;
 }
 
+.particle-intro__outline--box,
+.particle-intro__outline--lab {
+  stroke: #fec52d;
+}
+
 .particle-intro__glow {
   fill: none;
   stroke: #ffffff;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.particle-intro__glow--box,
+.particle-intro__glow--lab {
+  stroke: #ffe58f;
 }
 
 .particle-intro__outline,

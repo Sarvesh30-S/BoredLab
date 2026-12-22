@@ -16,6 +16,7 @@ const props = withDefaults(
     loop?: boolean
     muted?: boolean
     controls?: boolean
+    preview?: boolean
   }>(),
   {
     srcMobile: null,
@@ -30,6 +31,7 @@ const props = withDefaults(
     loop: true,
     muted: true,
     controls: false,
+    preview: false,
   },
 )
 
@@ -59,10 +61,12 @@ const isMounted = ref(false)
 const canAmbientPlay = () => !reducedMotion.value && (!liteVideo.value || props.controls)
 
 // A film the visitor chose to watch (controls) never drops below 720p unless
-// Save-Data / 2G asked for the lightest delivery.
-const effectiveTier = computed(() =>
-  props.controls && videoTier.value === 'low' && !liteVideo.value ? 'medium' : videoTier.value,
-)
+// Save-Data / 2G asked for the lightest delivery. Hover preview cards use the
+// lightweight 480p rendition so they start playing near-instantly on hover.
+const effectiveTier = computed(() => {
+  if (props.preview && !props.controls) return 'low'
+  return props.controls && videoTier.value === 'low' && !liteVideo.value ? 'medium' : videoTier.value
+})
 
 const candidates = computed(() =>
   videoCandidates(effectiveTier.value, isMobile.value, props.src, props.srcMobile, props.renditions),
@@ -112,7 +116,9 @@ const preloadMargin = computed(() => {
 
 const preloadMode = computed(() => {
   if (!isMounted.value) return props.autoplay ? 'auto' : 'none' // = server render
-  if (props.autoplay || isNearViewport.value) return 'auto'
+  if (props.autoplay) return 'auto'
+  if (props.preview && !props.autoplayInView) return isNearViewport.value ? 'metadata' : 'none'
+  if (isNearViewport.value) return 'auto'
   return canPreload.value && route.path === '/' && videoTier.value !== 'low' ? 'metadata' : 'none'
 })
 

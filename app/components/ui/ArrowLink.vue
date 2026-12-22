@@ -21,17 +21,11 @@ withDefaults(
     class="arrow-link p1 fw440"
     :class="{ 'arrow-link--full-length': fullLength }"
   >
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      fill="currentColor"
-      viewBox="0 0 22 19"
-      class="arrow-link__svg arrow-link__svg--clone"
-      aria-hidden="true"
-    >
-      <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
-    </svg>
+    <span class="arrow-link__dot" aria-hidden="true" />
     <span class="arrow-link__label">
-      {{ label }}
+      <span class="arrow-link__roll" :data-label="label">
+        <span class="arrow-link__text">{{ label }}</span>
+      </span>
       <sup v-if="count !== undefined" class="arrow-link__count">[ {{ count }} ]</sup>
     </span>
     <svg
@@ -49,17 +43,11 @@ withDefaults(
     class="arrow-link p1 fw440"
     :class="{ 'arrow-link--full-length': fullLength }"
   >
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      fill="currentColor"
-      viewBox="0 0 22 19"
-      class="arrow-link__svg arrow-link__svg--clone"
-      aria-hidden="true"
-    >
-      <path d="m10.392 16.88 7.232-7.264-7.264-7.232 1.696-1.76 8.992 8.992-8.96 8.992zM.568 8.304h18.4v2.656H.568z" />
-    </svg>
+    <span class="arrow-link__dot" aria-hidden="true" />
     <span class="arrow-link__label">
-      {{ label }}
+      <span class="arrow-link__roll" :data-label="label">
+        <span class="arrow-link__text">{{ label }}</span>
+      </span>
       <sup v-if="count !== undefined" class="arrow-link__count">[ {{ count }} ]</sup>
     </span>
     <svg
@@ -102,27 +90,81 @@ withDefaults(
 @media (prefers-reduced-motion: no-preference) {
   .arrow-link::after {
     transform-origin: left;
-    transition: transform 0.8s var(--ease-expo-out);
+    transition: transform 0.6s var(--ease-expo-out);
   }
 }
 
+.arrow-link__dot {
+  background-color: var(--c-signal);
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 0.7rem;
+  left: 0;
+  position: absolute;
+  transform: scale(0);
+  transition: transform 0.4s var(--ease-expo-out);
+  width: 0.7rem;
+}
+
+@media (min-width: 1024px) {
+  .arrow-link__dot {
+    height: 0.55vw;
+    width: 0.55vw;
+  }
+}
+
+.arrow-link__roll {
+  display: inline-block;
+  overflow: hidden;
+  position: relative;
+  vertical-align: bottom;
+}
+
+.arrow-link__text {
+  display: inline-block;
+  transition: transform 0.45s var(--ease-expo-out);
+}
+
+.arrow-link__roll::after {
+  content: attr(data-label);
+  left: 0;
+  position: absolute;
+  top: 0;
+  transform: translateY(108%);
+  transition: transform 0.45s var(--ease-expo-out);
+  white-space: nowrap;
+}
+
 @media (hover: hover) and (min-width: 1024px) {
-  .arrow-link:hover::after {
+  .arrow-link:hover::after,
+  .arrow-link:focus-visible::after {
     transform: scaleX(0);
     transform-origin: right;
   }
 
-  .arrow-link:hover .arrow-link__label {
-    transform: translate(2.5463vw);
+  .arrow-link:hover .arrow-link__dot,
+  .arrow-link:focus-visible .arrow-link__dot {
+    transform: scale(1);
   }
 
-  .arrow-link:hover .arrow-link__svg--main {
-    transform: translate(100%);
+  .arrow-link:hover .arrow-link__label,
+  .arrow-link:focus-visible .arrow-link__label {
+    transform: translateX(1.1vw);
   }
 
-  .arrow-link:hover .arrow-link__svg--clone {
-    opacity: 1;
-    transform: translate(0);
+  .arrow-link:hover .arrow-link__text,
+  .arrow-link:focus-visible .arrow-link__text {
+    transform: translateY(-108%);
+  }
+
+  .arrow-link:hover .arrow-link__roll::after,
+  .arrow-link:focus-visible .arrow-link__roll::after {
+    transform: translateY(0);
+  }
+
+  .arrow-link:hover .arrow-link__svg--main,
+  .arrow-link:focus-visible .arrow-link__svg--main {
+    transform: translateX(0.35vw);
   }
 }
 

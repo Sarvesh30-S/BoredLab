@@ -53,8 +53,8 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     description: 'Home Studio collage — large primary photo',
     fit: 'cover',
     focalPoint: '50% 50%',
-    src: null,
-    alt: 'The Bored Lab studio photo 01',
+    src: '/media/studio/ai-studio-01.jpg',
+    alt: 'AI film studio workstation with timeline and scene generation preview',
   },
   'IMG-HOME-STUDIO-02': {
     id: 'IMG-HOME-STUDIO-02',
@@ -64,8 +64,8 @@ const STATIC_SLOTS: Record<string, MediaSlotSpec> = {
     description: 'Home Studio collage — overlapping secondary photo',
     fit: 'cover',
     focalPoint: '50% 50%',
-    src: null,
-    alt: 'The Bored Lab studio photo 02',
+    src: '/media/studio/ai-studio-02.jpg',
+    alt: 'Multi-screen AI film studio monitor rack and color grading feed',
   },
   'VID-REEL-PREVIEW': {
     id: 'VID-REEL-PREVIEW',

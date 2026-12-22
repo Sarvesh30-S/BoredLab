@@ -39,7 +39,7 @@ useScrollTrigger(
           <p class="section-title p7 ttu fw440">/ ABOUT THE BORED LAB</p>
         </div>
         <div class="home-intro__links">
-          <ArrowLink to="/work" label="The Work" count="03" full-length />
+          <ArrowLink to="/work" label="The Work" full-length />
           <ArrowLink to="/about" label="The Studio" full-length />
         </div>
       </div>
