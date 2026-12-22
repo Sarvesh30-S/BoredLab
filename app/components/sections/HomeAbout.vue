@@ -110,9 +110,14 @@ useScrollTrigger(
             href="https://www.theboredmonkey.com/studio"
             target="_blank"
             rel="noopener noreferrer"
-            class="home-about__studio-link p7 ttu fw440"
+            class="studio-portal"
           >
-            Visit TheBoredMonkey Studio ↗
+            <span class="studio-portal__label p7 ttu fw440" data-label="TheBoredMonkey Studio">
+              <span class="studio-portal__text">TheBoredMonkey Studio</span>
+            </span>
+            <svg class="studio-portal__arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
           </a>
         </div>
 
@@ -265,17 +270,87 @@ useScrollTrigger(
   }
 }
 
-.home-about__studio-link {
-  border-bottom: 1px solid currentColor;
-  display: inline-block;
-  letter-spacing: 0.04em;
-  margin-top: 2rem;
-  padding-bottom: 0.2rem;
-  transition: opacity 0.2s ease;
+.studio-portal {
+  align-items: center;
+  background: transparent;
+  border: 1px solid #0b0b0b;
+  border-radius: 9999px;
+  color: var(--c-ink);
+  display: inline-flex;
+  isolation: isolate;
+  justify-content: space-between;
+  gap: 2.4rem;
+  margin-top: 2.2rem;
+  overflow: hidden;
+  padding: 1.1rem 1.8rem;
+  position: relative;
+  text-decoration: none;
+  transition: color 0.4s var(--ease-expo-out);
 }
 
-.home-about__studio-link:hover {
-  opacity: 0.65;
+.studio-portal::before {
+  background-color: var(--c-ink);
+  content: '';
+  inset: 0;
+  position: absolute;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.45s var(--ease-expo-out);
+  z-index: -1;
+}
+
+.studio-portal:hover,
+.studio-portal:focus-visible {
+  color: var(--c-signal);
+}
+
+.studio-portal:hover::before,
+.studio-portal:focus-visible::before {
+  transform: scaleX(1);
+}
+
+.studio-portal__label {
+  display: inline-block;
+  letter-spacing: 0.08em;
+  overflow: hidden;
+  position: relative;
+}
+
+.studio-portal__text {
+  display: inline-block;
+  transition: transform 0.45s var(--ease-expo-out);
+}
+
+.studio-portal__label::after {
+  content: attr(data-label);
+  left: 0;
+  position: absolute;
+  top: 0;
+  transform: translateY(110%);
+  transition: transform 0.45s var(--ease-expo-out);
+  white-space: nowrap;
+}
+
+.studio-portal:hover .studio-portal__text,
+.studio-portal:focus-visible .studio-portal__text {
+  transform: translateY(-110%);
+}
+
+.studio-portal:hover .studio-portal__label::after,
+.studio-portal:focus-visible .studio-portal__label::after {
+  transform: translateY(0);
+}
+
+.studio-portal__arrow {
+  flex-shrink: 0;
+  height: 1.4rem;
+  transition: transform 0.35s var(--ease-expo-out);
+  width: 1.4rem;
+}
+
+.studio-portal:hover .studio-portal__arrow,
+.studio-portal:focus-visible .studio-portal__arrow {
+  transform: translate(2px, -2px);
 }
 
 .director-slate {
