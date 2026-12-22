@@ -4,8 +4,8 @@
  * Two independent tiers are derived once per session on the client:
  *   - renderTier: GPU/CPU budget for WebGL (book intro), canvas particles and
  *     heavy compositing layers.
- *   - videoTier:  which rendition of each film to stream (HIGH = original
- *     master / 1080p, MEDIUM = 720p, LOW = 480p).
+ *   - videoTier:  which rendition of each film to stream (HIGH = web-encoded
+ *     1080p, else the master, MEDIUM = 720p, LOW = 480p).
  *
  * Every signal is a hint, never a user-agent sniff: WebGL renderer string,
  * navigator.deviceMemory, hardwareConcurrency, viewport, Save-Data and the

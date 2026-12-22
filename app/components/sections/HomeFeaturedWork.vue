@@ -203,15 +203,18 @@ useScrollTrigger(
 </template>
 
 <style scoped>
+/* The stage overlaps the links above it, so only the visible card and film of
+   the active project take the pointer, never the empty stage around them. */
 .home-featured-work {
   overflow: clip;
+  pointer-events: none;
   position: relative;
   z-index: 3;
 }
 
 @media (min-width: 1024px) {
   .home-featured-work {
-    overflow: inherit;
+    overflow: visible;
   }
 }
 
@@ -246,8 +249,8 @@ useScrollTrigger(
   z-index: 2;
 }
 
-.home-featured-work-asset--active {
-  pointer-events: all;
+.home-featured-work-asset--active > * {
+  pointer-events: auto;
 }
 
 .home-featured-work-asset__wrapper {
@@ -306,7 +309,7 @@ useScrollTrigger(
 
 @media (min-width: 1024px) {
   .home-featured-work-asset__fig-wrapper {
-    top: 23%;
+    top: max(23%, 14.6vw); /* stays below the frame guide label on short windows */
   }
 }
 

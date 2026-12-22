@@ -205,7 +205,6 @@ onBeforeUnmount(() => {
 }
 
 .header--dark .nav,
-.header--dark .nav-item__link,
 .header--dark .nav-item__slash {
   color: var(--c-ink);
 }
@@ -450,6 +449,16 @@ onBeforeUnmount(() => {
 
 .nav-item__link:hover .link__label::after,
 .nav-item__link:focus-visible .link__label::after {
+  color: var(--c-ink);
+}
+
+/* The menu is always yellow, so its words ignore the page theme behind it:
+   white, with the current page in black like its dot. */
+.nav .nav-item__link {
+  color: var(--c-paper);
+}
+
+.nav .nav-item__link.nav-item__link--active {
   color: var(--c-ink);
 }
 

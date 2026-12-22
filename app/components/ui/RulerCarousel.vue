@@ -4,6 +4,8 @@ import gsap from 'gsap'
 export interface RulerCarouselItem {
   id: string | number
   title: string
+  /** Shown instead of the title text when set */
+  logo?: { src: string; width: number; height: number }
 }
 
 const props = withDefaults(
@@ -22,12 +24,13 @@ const trackRef = ref<HTMLElement | null>(null)
 
 const n = computed(() => props.items.length)
 const infiniteItems = computed(() => {
-  const out: { key: string; title: string; originalIndex: number }[] = []
+  const out: { key: string; title: string; logo: RulerCarouselItem['logo']; originalIndex: number }[] = []
   for (let copy = 0; copy < 3; copy++) {
     props.items.forEach((item, originalIndex) => {
       out.push({
         key: `${copy}-${item.id}`,
         title: item.title,
+        logo: item.logo,
         originalIndex,
       })
     })
@@ -261,7 +264,18 @@ onBeforeUnmount(() => {
             :style="{ width: `${itemWidth}px` }"
             @click="handleItemClick(idx)"
           >
-            <span class="ruler-carousel__title">{{ item.title }}</span>
+            <img
+              v-if="item.logo"
+              :src="item.logo.src"
+              :alt="item.title"
+              :width="item.logo.width"
+              :height="item.logo.height"
+              :style="{ '--logo-w': Math.sqrt(item.logo.width / item.logo.height) }"
+              class="ruler-carousel__logo"
+              draggable="false"
+              loading="lazy"
+            >
+            <span v-else class="ruler-carousel__title">{{ item.title }}</span>
           </button>
         </div>
       </div>
@@ -393,6 +407,30 @@ onBeforeUnmount(() => {
 
 .ruler-carousel__item.is-instant {
   transition: none;
+}
+
+/* Equal area rather than equal height, so wide and square marks balance. */
+.ruler-carousel__logo {
+  display: block;
+  filter: grayscale(1);
+  height: auto;
+  transition: filter 0.35s ease;
+  width: calc(var(--logo-w) * 8.4rem);
+}
+
+.ruler-carousel__item:hover .ruler-carousel__logo,
+.ruler-carousel__item.is-active .ruler-carousel__logo {
+  filter: none;
+}
+
+.ruler-carousel__item.is-instant .ruler-carousel__logo {
+  transition: none;
+}
+
+@media (min-width: 768px) {
+  .ruler-carousel__logo {
+    width: calc(var(--logo-w) * 12.4rem);
+  }
 }
 
 .ruler-carousel__title {

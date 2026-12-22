@@ -23,8 +23,11 @@
   transform: translate(-10%, 105lvh) rotate(-4deg);
 }
 
+/* Frozen as a one-screen scroller by plugins/gsap.client.ts */
 .page-leave-active {
-  position: relative !important;
+  height: 100lvh;
+  overflow: hidden;
+  position: fixed !important;
   transform-origin: center top;
   transition: transform 0.78s var(--ease-page) !important;
   z-index: 1 !important;
@@ -50,6 +53,13 @@ html.nav-reverse .page-leave-active {
 
 html.nav-reverse .page-leave-to {
   transform: translateY(25lvh) rotate(-4deg);
+}
+
+/* The footer is pinned to the window behind its curtain. A moving (transformed)
+   page breaks that pinning, so meanwhile it sits at the bottom of the curtain. */
+.page-enter-active .cinematic-footer,
+.page-leave-active .cinematic-footer {
+  position: absolute !important;
 }
 
 .transition-overlay {
@@ -125,16 +135,6 @@ html.nav-reverse .page-leave-to {
 
 /* Case study panels */
 @media (prefers-reduced-motion: no-preference) {
-  .case-team-enter-active,
-  .case-team-leave-active {
-    transition: transform 1s var(--ease-expo-out);
-  }
-
-  .case-team-enter-from,
-  .case-team-leave-to {
-    transform: translate(15%, 120%) rotate(-10deg);
-  }
-
   .case-dn-enter-active,
   .case-dn-leave-active {
     transition: transform 1s var(--ease-expo-out);

@@ -10,8 +10,8 @@ export interface ProjectModuleFrame {
   caption: string
 }
 
-/** Optional case-page modules: 2-up stills, carousel, key-frames slider, crew credits */
-export type CaseModule = 'stillPair' | 'carousel' | 'slider' | 'crew'
+/** Optional case-page modules: 2-up stills, carousel, key-frames slider */
+export type CaseModule = 'stillPair' | 'carousel' | 'slider'
 
 export interface ProjectCaseStudy {
   slug: string
@@ -63,22 +63,22 @@ const INPUT: ProjectInput[] = [
   {
     slug: 'eclipse-solaire',
     code: 'ES',
-    hiddenModules: ['stillPair', 'carousel', 'slider', 'crew'],
+    hiddenModules: ['stillPair', 'carousel', 'slider'],
     title: 'Eclipse Solaire',
     client: 'Eclipse Solaire',
-    tagline: '“Two Pop Changes Everything” · Brand Film + Vertical Concepts',
+    tagline: '“Two Pop Changes Everything” · Brand Film + Vertical Films',
     category: 'AI AD FILMS',
     year: '2026',
     slateMetaLeft: 'TBL / ECLIPSE_SOLAIRE.MP4',
     slateMetaCenter: '24FPS / BRAND FILM / 16:9 + 9:16',
-    films: ['eclipse-online-cut', 'eclipse-vertical-01', 'eclipse-vertical-02'],
+    films: ['eclipse-online-cut', 'eclipse-vertical-01', 'eclipse-vertical-02', 'eclipse-active', 'eclipse-aqua-fusion'],
     featured: true,
     intro:
-      'One horizontal brand film and two vertical creative concepts using AI-led production for Beauty & Personal Care.',
+      'One horizontal brand film and four vertical films using AI-led production for Beauty & Personal Care.',
     overview:
       'Designed before it was generated: scene-by-scene storyboards fixed the colour shift, paired with six full-bloom locations and front/back/portrait character looks.',
-    assignment: 'Develop a brand film and vertical creative concepts for the product.',
-    created: '1 Brand Film (16:9) | 2 Vertical Concepts (9:16).',
+    assignment: 'Develop a brand film, vertical creative concepts and product films for the sunscreen range.',
+    created: '1 Brand Film (16:9) | 2 Vertical Concepts + 2 Vertical Product Films (9:16).',
     approach:
       'Concept, visual direction, character and location design, storyboard, scene generation, and post-production.',
     credits: [
@@ -86,7 +86,7 @@ const INPUT: ProjectInput[] = [
       { role: 'Client', name: 'Eclipse Solaire' },
       { role: 'Direction & Storyboard', name: 'The Bored Lab' },
       { role: 'Character & World Design', name: 'The Bored Lab' },
-      { role: 'Deliverables', name: '1 Brand Film + 2 Vertical Concepts' },
+      { role: 'Deliverables', name: '1 Brand Film + 2 Vertical Concepts + 2 Vertical Product Films' },
     ],
   },
   {
@@ -99,16 +99,16 @@ const INPUT: ProjectInput[] = [
     year: '2026',
     slateMetaLeft: 'TBL / NEEMAN.MP4',
     slateMetaCenter: '24FPS / AI FILM SERIES / 16:9',
-    films: ['neeman-product-usecase', 'neeman-product', 'neeman-product-features', 'neeman-indian-culture'],
+    films: ['neeman-product', 'neeman-product-features', 'neeman-product-usecase', 'neeman-indian-culture'],
     featured: true,
     intro:
-      'Product-focused creative films showcasing footwear comfort, terrain adaptability, and tactile material storytelling through AI-directed cinematography.',
+      'A four-film product series for one everyday shoe, filmed across every kind of ground in India, without a single location shoot.',
     overview:
-      'Built around the brief without physical location constraints, moving seamlessly from studio product close-ups to rain-soaked night streets, rugged terrain and Indian cultural settings.',
+      'One shoe, four short films, each with one job: show the product, prove the features, place it in daily life, and carry it across India.',
     assignment: 'Highlight product versatility and everyday performance across multiple environments.',
-    created: 'A series of four 16:9 product-led films: product, features, everyday use case and Indian culture.',
+    created: '4 product films (16:9): the product, its features, everyday use and Indian culture.',
     approach:
-      'Concept development, visual direction, terrain & lighting design, storyboard, scene generation, and post-production.',
+      'Concept, visual direction, product lock, terrain and lighting design, storyboard, scene generation, and post-production.',
     credits: [
       STUDIO,
       { role: 'Client', name: 'Neeman’s' },
@@ -127,22 +127,22 @@ const INPUT: ProjectInput[] = [
     year: '2026',
     slateMetaLeft: 'TBL / UPSTOX.MP4',
     slateMetaCenter: '24FPS / CONCEPT FILM / 16:9',
-    films: ['upstox-us-stock', 'upstox-traders-assemble'],
+    films: ['upstox-us-stock'],
     featured: true,
     intro:
-      'Concept-led product communication translating market momentum and global investing into tactile, surrealist visual storytelling.',
+      'A concept-led film for Upstox that launches US stock investing from a Mumbai street.',
     overview:
-      'Every project begins with the story, audience, and communication objective, combining filmmaking discipline with AI production flexibility.',
-    assignment: 'Communicate US stock investing and active trading through memorable, concept-driven films.',
-    created: 'Two 16:9 campaign films: US Stocks main film and “Traders Assemble” (Hindi, captioned).',
+      'A Mumbai morning, told through the global brands already in it: the runner’s Nike tee, an iPhone selfie, Netflix in a Tesla, a Coca-Cola, an Amazon rider.',
+    assignment: 'Communicate US stock investing through a memorable, concept-driven film.',
+    created: '1 campaign film (16:9): “US Stocks now live”.',
     approach:
-      'Creative thinking before prompting, concept scripting, visual world design, AI scene generation, and finishing.',
+      'Concept and script first, then visual world design, a frame-by-frame review board, AI scene generation, and finishing.',
     credits: [
       STUDIO,
       { role: 'Client', name: 'Upstox' },
       { role: 'Creative Direction', name: 'The Bored Lab' },
       { role: 'AI Production & Finishing', name: 'The Bored Lab' },
-      { role: 'Deliverables', name: '2 Campaign Films (16:9)' },
+      { role: 'Deliverables', name: '1 Campaign Film (16:9)' },
     ],
   },
   {
@@ -157,11 +157,11 @@ const INPUT: ProjectInput[] = [
     slateMetaCenter: '24FPS / SHORT FILM / SCOPE',
     films: ['the-funeral'],
     intro:
-      'An original cinematic short: a quiet, candle-lit funeral rendered with the light, lensing and restraint of live-action drama.',
+      'A cinematic comedy: a full church funeral, held with a completely straight face, for a spreadsheet.',
     overview:
-      'A studio-led piece to push performance, atmosphere and continuity in AI filmmaking, framed in a widescreen, letterboxed aspect for a feature-film feel.',
-    assignment: 'Self-initiated: tell a complete emotional story with AI-generated performance and cinematography.',
-    created: 'A 1:32 widescreen short film.',
+      'Mourners, a bishop, a brass plaque. The film plays as real drama until you read the name on the coffin, and then nobody in it ever laughs.',
+    assignment: 'Say goodbye to the spreadsheet every company depends on, using AI-generated performance and cinematography.',
+    created: 'A 01:32 widescreen comedy short.',
     approach: 'Script, shot design, character consistency, lighting and grade, scene generation, edit and sound.',
     credits: [
       STUDIO,

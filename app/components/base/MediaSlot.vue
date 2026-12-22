@@ -67,7 +67,7 @@ const resolvedSrcMobile = computed(() => resolveMediaUrl(spec.value.srcMobile))
 const resolvedPoster = computed(() => resolveMediaUrl(spec.value.poster))
 const resolvedRenditions = computed(() => {
   const r = spec.value.renditions
-  return r ? { medium: resolveMediaUrl(r.medium), low: resolveMediaUrl(r.low) } : null
+  return r ? { high: resolveMediaUrl(r.high), medium: resolveMediaUrl(r.medium), low: resolveMediaUrl(r.low) } : null
 })
 </script>
 

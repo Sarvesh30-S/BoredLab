@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { minTier } from '~/utils/perf-tier'
 import { registerVideo, setVideoKind, unregisterVideo } from '~/utils/video-manager'
 
 const props = withDefaults(
   defineProps<{
     src: string
     srcMobile?: string | null
-    renditions?: { medium?: string | null, low?: string | null } | null
+    renditions?: { high?: string | null, medium?: string | null, low?: string | null } | null
     poster?: string | null
     alt?: string
     isFit?: boolean
@@ -49,7 +50,7 @@ const { reducedMotion } = useReducedMotion()
 const isMobile = ref(false)
 
 /**
- * Device/network tier (utils/perf-tier.ts) picks the rendition: original on
+ * Device/network tier (utils/perf-tier.ts) picks the rendition: 1080p on
  * capable devices, 720p on constrained ones, 480p on slow networks or when
  * playback keeps dropping frames. Save-Data / 2G keeps ambient, muted loops on
  * their poster frame; films the visitor explicitly opens (controls) still play.
@@ -57,14 +58,16 @@ const isMobile = ref(false)
 const { videoTier, liteVideo } = usePerfTier()
 const failedSrcs = useFailedVideoSources()
 const isMounted = ref(false)
+/** Previews drawn wider than the 720p copy (device pixels) need the 1080p one. */
+const isLargePreview = ref(false)
 
 const canAmbientPlay = () => !reducedMotion.value && (!liteVideo.value || props.controls)
 
 // A film the visitor chose to watch (controls) never drops below 720p unless
-// Save-Data / 2G asked for the lightest delivery. Hover preview cards use the
-// lightweight 480p rendition so they start playing near-instantly on hover.
+// Save-Data / 2G asked for the lightest delivery. Small preview cards stop
+// at 720p so they start quickly; full-width previews use the normal tier.
 const effectiveTier = computed(() => {
-  if (props.preview && !props.controls) return 'low'
+  if (props.preview && !props.controls && !isLargePreview.value) return minTier(videoTier.value, 'medium')
   return props.controls && videoTier.value === 'low' && !liteVideo.value ? 'medium' : videoTier.value
 })
 
@@ -161,6 +164,9 @@ onMounted(async () => {
   if (props.autoplay || canPreload.value) {
     canShowPoster.value = true
   }
+
+  const box = videoRef.value
+  if (box) isLargePreview.value = box.clientWidth * window.devicePixelRatio > 1300
 
   isMounted.value = true
 

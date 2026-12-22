@@ -39,8 +39,8 @@ useScrollTrigger(
           <p class="section-title p7 ttu fw440">/ ABOUT THE BORED LAB</p>
         </div>
         <div class="home-intro__links">
-          <ArrowLink to="/work" label="The Work" full-length />
-          <ArrowLink to="/about" label="The Studio" full-length />
+          <ArrowLink to="/work" label="AI Studio" full-length class="intro-link" />
+          <ArrowLink to="https://www.theboredmonkey.com/studio" label="TBM Studio" full-length class="intro-link" />
         </div>
       </div>
     </div>
@@ -118,6 +118,7 @@ useScrollTrigger(
   align-items: stretch;
   display: flex;
   flex-direction: column;
+  padding-bottom: 0.6rem; /* room for the last underline */
   padding-top: 7rem;
   row-gap: 2.6rem;
 }
@@ -129,6 +130,67 @@ useScrollTrigger(
     flex-direction: row;
     padding-bottom: 0.5787vw;
     padding-top: 3.47222vw;
+  }
+}
+
+/* Rolling label and sliding arrow. Hover for a mouse at any
+   width, press for touch. */
+.intro-link {
+  --arrow-x: -0.8rem;
+}
+
+.intro-link :deep(.arrow-link__dot) {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .intro-link {
+    --arrow-x: 0.4rem;
+  }
+}
+
+.intro-link:active :deep(.arrow-link__label),
+.intro-link:focus-visible :deep(.arrow-link__label) {
+  transform: translateX(0.8rem);
+}
+
+.intro-link:active :deep(.arrow-link__text),
+.intro-link:focus-visible :deep(.arrow-link__text) {
+  transform: translateY(-108%);
+}
+
+.intro-link:active :deep(.arrow-link__roll::after),
+.intro-link:focus-visible :deep(.arrow-link__roll::after) {
+  transform: translateY(0);
+}
+
+.intro-link:active :deep(.arrow-link__svg--main),
+.intro-link:focus-visible :deep(.arrow-link__svg--main) {
+  transform: translateX(var(--arrow-x));
+}
+
+@media (hover: hover) {
+  .intro-link:hover :deep(.arrow-link__label) {
+    transform: translateX(0.8rem);
+  }
+
+  .intro-link:hover :deep(.arrow-link__text) {
+    transform: translateY(-108%);
+  }
+
+  .intro-link:hover :deep(.arrow-link__roll::after) {
+    transform: translateY(0);
+  }
+
+  .intro-link:hover :deep(.arrow-link__svg--main) {
+    transform: translateX(var(--arrow-x));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-link :deep(.arrow-link__text),
+  .intro-link :deep(.arrow-link__roll::after) {
+    transition: none;
   }
 }
 </style>

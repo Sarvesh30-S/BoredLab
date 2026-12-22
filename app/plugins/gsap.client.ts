@@ -218,13 +218,23 @@ export default defineNuxtPlugin((nuxtApp) => {
       ;(ScrollTrigger as { refresh: typeof ScrollTrigger.refresh }).refresh = () => ScrollTrigger
       const sy = window.scrollY
       const leavingMain = document.querySelector<HTMLElement>('.route-index, .route-work, .route-case-study, main')
-      if (leavingMain && sy > 0) {
-        leavingMain.style.position = 'fixed'
-        leavingMain.style.top = `${-sy}px`
-        leavingMain.style.left = '0'
-        leavingMain.style.width = '100%'
-        leavingMain.style.zIndex = '1'
+      if (!leavingMain) return
+      // Hold the page exactly as last seen until it has slid away. Its scroll
+      // scenes stop where they are, and it becomes a one-screen scroller at the
+      // same offset: sticky stages stay stuck, and only one viewport has to be
+      // painted (the full-height layer flashed white before it was rastered).
+      for (const st of ScrollTrigger.getAll()) {
+        if (st.trigger && leavingMain.contains(st.trigger)) st.disable(false)
       }
+      Object.assign(leavingMain.style, {
+        position: 'fixed',
+        inset: '0 0 auto',
+        width: '100%',
+        height: '100lvh',
+        overflow: 'hidden',
+        zIndex: '1',
+      })
+      leavingMain.scrollTop = sy
     }
 
     const routeRank = (r: { path: string; hash?: string }) => {

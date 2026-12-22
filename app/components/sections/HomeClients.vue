@@ -1,14 +1,16 @@
 <script setup lang="ts">
+const logo = (file: string, width: number, height: number) => ({ src: `/media/clients/${file}`, width, height })
+
 const clients = [
-  { id: 1, title: 'NEEMAN' },
-  { id: 2, title: 'ECLIPSE SOLAIRE' },
-  { id: 3, title: 'UPSTOX' },
-  { id: 4, title: 'VU TELEVISIONS' },
-  { id: 5, title: 'PUREIT' },
-  { id: 6, title: 'GUFIC' },
-  { id: 7, title: 'SPORTZFIRST' },
-  { id: 8, title: 'DIVERTER' },
-  { id: 9, title: 'THE FUNERAL' },
+  { id: 1, title: 'Neeman’s', logo: logo('neemans.png', 286, 144) },
+  { id: 2, title: 'Rebloom', logo: logo('rebloom.png', 1364, 270) },
+  { id: 3, title: 'Upstox', logo: logo('upstox.svg', 58, 18) },
+  { id: 4, title: 'Vu', logo: logo('vu.png', 1382, 504) },
+  { id: 5, title: 'Pureit', logo: logo('pureit.png', 262, 114) },
+  { id: 6, title: 'Gufic', logo: logo('gufic.png', 246, 141) },
+  { id: 7, title: 'SportzFirst', logo: logo('sportzfirst.svg', 114, 72) },
+  { id: 8, title: 'Everstage', logo: logo('everstage.svg', 740, 156) },
+  { id: 9, title: 'Salus', logo: logo('salus.png', 1075, 357) },
 ]
 </script>
 

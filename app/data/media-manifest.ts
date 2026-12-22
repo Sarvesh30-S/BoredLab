@@ -16,10 +16,10 @@ export interface MediaSlotSpec {
   srcMobile?: string | null
   /**
    * Optional lighter renditions chosen by the device/network tier
-   * (utils/perf-tier.ts): medium ~720p, low ~480p. When a rendition is missing
+   * (utils/perf-tier.ts): high = web-encoded 1080p, medium ~720p, low ~480p. When a rendition is missing
    * on the server, BaseVideo falls back to the next better source.
    */
-  renditions?: { medium?: string | null, low?: string | null }
+  renditions?: { high?: string | null, medium?: string | null, low?: string | null }
   /** Optional poster image for video slots */
   poster?: string | null
   alt?: string
@@ -145,7 +145,7 @@ const WORK_SLOTS: Record<string, MediaSlotSpec> = Object.fromEntries(
       focalPoint: '50% 50%',
       src: `${dir}.mp4`,
       srcMobile: null,
-      renditions: { medium: `${dir}-720.mp4`, low: `${dir}-480.mp4` },
+      renditions: { high: `${dir}-1080.mp4`, medium: `${dir}-720.mp4`, low: `${dir}-480.mp4` },
       poster: `${dir}-poster.jpg`,
       alt: film.title,
     }

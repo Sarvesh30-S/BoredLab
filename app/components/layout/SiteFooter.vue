@@ -16,6 +16,7 @@ const navLinks = [
   { num: '03', label: 'Contact', sub: 'Start a project', to: '/#contact' },
 ]
 
+const route = useRoute()
 const { scrollTo } = useLenis()
 const { setTheme } = useHeaderTheme()
 const year = new Date().getFullYear()
@@ -73,6 +74,13 @@ onBeforeUnmount(() => {
 useScrollTrigger(
   ({ gsap }) => {
     if (!wrapperRef.value) return
+
+    // Opened through Contact: the footer arrives with the page, already in
+    // place, so there is no scroll-in to play.
+    if (route.hash === '#contact') {
+      syncFooterHeaderTheme()
+      return
+    }
 
     if (giantTextRef.value) {
       gsap.fromTo(
@@ -191,18 +199,6 @@ useScrollTrigger(
                 <span class="footer-nav-card__sub">{{ item.sub }}</span>
               </NuxtLink>
             </nav>
-
-            <!-- Secondary Social Pills -->
-            <div class="footer-links__row footer-links__row--secondary">
-              <a
-                v-for="s in socialLinks"
-                :key="s.label"
-                :href="s.href"
-                class="footer-glass-pill footer-pill--secondary"
-              >
-                {{ s.label }}
-              </a>
-            </div>
           </div>
         </template>
 

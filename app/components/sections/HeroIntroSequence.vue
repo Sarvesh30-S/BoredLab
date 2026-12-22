@@ -6,6 +6,7 @@ import { heroLogoRect, LOGO_FLIP, LOGO_GLYPHS, LOGO_VIEWBOX, type LogoPart } fro
 const ParticleWordmark = defineAsyncComponent(() => import('~/components/ui/ParticleWordmark.vue'))
 
 const nuxtApp = useNuxtApp()
+const route = useRoute()
 const { setTheme } = useHeaderTheme()
 const { stop: stopLenis, start: startLenis } = useLenis()
 const { reducedMotion } = useReducedMotion()
@@ -241,7 +242,8 @@ onMounted(async () => {
 
   const gsap = nuxtApp.$gsap as typeof gsapType | undefined
   const overlay = overlayRef.value
-  if (skipIntroOnNav || reducedMotion.value || !gsap || !overlay) {
+  // A link straight to Contact opens on the footer, so the hero intro is skipped.
+  if (skipIntroOnNav || route.hash === '#contact' || reducedMotion.value || !gsap || !overlay) {
     finishIntro()
     return
   }

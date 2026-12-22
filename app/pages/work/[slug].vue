@@ -1,15 +1,36 @@
 <script setup lang="ts">
 import { findProjectBySlug, getProjectBySlug, type CaseModule } from '~/data/projects'
 import { getProjectProcess } from '~/data/process'
+import type { CaseContent } from '~/data/process/case-study'
+import { DIVERTER_CASE } from '~/data/process/diverter'
+import { GUFIC_CASE } from '~/data/process/gufic'
+import { NEEMAN_CASE } from '~/data/process/neeman'
+import { PUREIT_CASE } from '~/data/process/pureit'
+import { SPORTZFIRST_CASE } from '~/data/process/sportzfirst'
+import { FUNERAL_CASE } from '~/data/process/the-funeral'
+import { UPSTOX_CASE } from '~/data/process/upstox'
+import { VU_CASE } from '~/data/process/vu-glow'
 
 definePageMeta({
   validate: (route) => !!findProjectBySlug(String(route.params.slug ?? '')),
 })
 
+const FILM_CASES: Record<string, CaseContent> = {
+  neeman: NEEMAN_CASE,
+  upstox: UPSTOX_CASE,
+  'the-funeral': FUNERAL_CASE,
+  pureit: PUREIT_CASE,
+  'vu-glow': VU_CASE,
+  gufic: GUFIC_CASE,
+  sportzfirst: SPORTZFIRST_CASE,
+  diverter: DIVERTER_CASE,
+}
+
 const route = useRoute()
 const project = computed(() => getProjectBySlug(String(route.params.slug ?? '')))
 const nextProject = computed(() => getProjectBySlug(project.value.nextSlug))
 const process = computed(() => getProjectProcess(project.value.slug))
+const filmCase = computed(() => FILM_CASES[project.value.slug])
 const shows = (m: CaseModule) => !project.value.hiddenModules?.includes(m)
 
 useHead({
@@ -22,6 +43,8 @@ useHead({
     <CaseHero :project="project" />
 
     <EclipseCaseStudy v-if="project.slug === 'eclipse-solaire'" :project="project" />
+
+    <FilmCaseStudy v-else-if="filmCase" :project="project" :content="filmCase" />
 
     <template v-else>
       <!-- Intro + Single-Column Credits Stack (matching reference .case-intro) -->
@@ -86,19 +109,6 @@ useHead({
 
       <!-- Pre-production process from the approval sheets (projects that have it) -->
       <CaseProcess v-if="process" :process="process" :code="project.code" />
-
-      <!-- 5. The Crew (Inline Flow) -->
-      <section v-if="shows('crew')" id="case-crew" class="module-crew gutters">
-        <p class="section-title p7 ttu fw440">/ BEHIND THE LAB</p>
-        <h2 class="h1 module-crew__title">The Crew</h2>
-        <p class="p3 fw470 slash-light module-team">
-          <span v-for="(credit, idx) in project.credits" :key="credit.role" class="module-team__item">
-            <b class="module-team__role">&bull;&nbsp;{{ credit.role }}</b>
-            <span class="module-team__name"> / {{ credit.name }}</span>
-            <template v-if="idx < project.credits.length - 1">&nbsp;&nbsp;</template>
-          </span>
-        </p>
-      </section>
       </div>
     </template>
 
@@ -239,34 +249,5 @@ useHead({
   .module-subtitle-copy__body {
     max-width: 42vw;
   }
-}
-
-.module-crew {
-  padding-bottom: 16rem;
-}
-
-@media (min-width: 1024px) {
-  .module-crew {
-    padding-bottom: 18.51852vw;
-  }
-}
-
-.module-crew__title {
-  padding-bottom: 4rem;
-}
-
-@media (min-width: 1024px) {
-  .module-crew__title {
-    padding-bottom: 4.62963vw;
-  }
-}
-
-.module-team {
-  line-height: 1.35;
-}
-
-.module-team__role {
-  color: var(--c-signal);
-  font-weight: 470;
 }
 </style>

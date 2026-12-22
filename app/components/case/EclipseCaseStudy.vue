@@ -12,10 +12,12 @@ const p = ECLIPSE_SOLAIRE_PROCESS
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-const filmMetaOverrides: Record<number, { t: string; c: string; duration: string }> = {
+const filmMetaOverrides: Record<number, { t: string; c: string; duration: string; cover?: string }> = {
   0: { t: 'Brand Film: Online Cut', c: 'Two Pop Changes Everything', duration: '00:44' },
   1: { t: 'Vertical Concept 01', c: 'Blush Pop by Rebloom', duration: '00:29' },
   2: { t: 'Vertical Concept 02', c: 'From Vanity to Daylight', duration: '00:28' },
+  3: { t: 'Active', c: 'SPF 50, feather-light texture', duration: '00:30', cover: '/media/work/eclipse-solaire/eclipse-active-poster.jpg' },
+  4: { t: 'Aqua Fusion', c: 'Tinted SPF 50, dewy finish', duration: '00:37', cover: '/media/work/eclipse-solaire/eclipse-aqua-fusion-poster.jpg' },
 }
 
 const activeFilmIndex = ref<number | null>(null)
@@ -36,6 +38,8 @@ const resolvedFilms = computed(() =>
         subtitle,
         aspectLabel,
         duration,
+        /** Held over the film until Play, for films with a plain first frame */
+        cover: meta?.cover,
         metaLabel: `${aspectLabel} · ${duration}`,
         isHorizontal: film.width >= film.height,
       }
@@ -43,6 +47,14 @@ const resolvedFilms = computed(() =>
 )
 const mainFilm = computed(() => resolvedFilms.value[0])
 const verticalFilms = computed(() => resolvedFilms.value.slice(1))
+
+const totalRuntime = computed(() => {
+  const seconds = resolvedFilms.value.reduce((sum, f) => {
+    const [m = 0, s = 0] = f.duration.split(':').map(Number)
+    return sum + m * 60 + s
+  }, 0)
+  return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`
+})
 
 const filmSummaries = computed(() =>
   resolvedFilms.value.map((f) => ({
@@ -109,7 +121,9 @@ const deliveryStills = [
 ]
 
 const openChapter = ref<string | null>(null)
-const toggleChapter = (id: string) => {
+const { holdRow } = useAccordionAnchor()
+const toggleChapter = (id: string, event: MouseEvent) => {
+  holdRow(event.currentTarget as HTMLElement, openChapter.value !== id)
   openChapter.value = openChapter.value === id ? null : id
 }
 
@@ -244,7 +258,7 @@ const onDropLeave = (el: Element, done: () => void) => {
           <p class="ec-meta-label">Client</p>
           <p class="ec-meta-val">
             {{ project.client }}<br />
-            <span class="ec-muted">Matte Effect | Blush Pop, SPF 55 tinted sunscreen</span>
+            <span class="ec-muted">Matte Effect | Blush Pop, SPF 55 tinted sunscreen<br />Active, SPF 50<br />Aqua Fusion, SPF 50 tinted sunscreen</span>
           </p>
         </div>
       </div>
@@ -266,7 +280,7 @@ const onDropLeave = (el: Element, done: () => void) => {
         <div>
           <p class="ec-table-head">
             <span>/ Films</span>
-            <span>01:41 total</span>
+            <span>{{ totalRuntime }} total</span>
           </p>
           <div v-for="f in filmSummaries" :key="f.n" class="ec-table-row">
             <span class="ec-muted">{{ f.n }}</span>
@@ -334,6 +348,7 @@ const onDropLeave = (el: Element, done: () => void) => {
               :controls="activeFilmIndex === idx + 1"
               :muted="activeFilmIndex !== idx + 1"
             />
+            <img v-if="vf.cover && activeFilmIndex !== idx + 1" :src="vf.cover" alt="" class="ec-film-cover" loading="lazy" />
             <button
               v-if="activeFilmIndex !== idx + 1"
               type="button"
@@ -378,7 +393,7 @@ const onDropLeave = (el: Element, done: () => void) => {
             class="ec-index-row"
             :class="{ 'is-open': openChapter === item.id }"
             :aria-expanded="openChapter === item.id"
-            @click="toggleChapter(item.id)"
+            @click="toggleChapter(item.id, $event)"
           >
             <span class="ec-index-row__num">{{ item.n }}</span>
             <span class="ec-index-row__title">{{ item.t }}</span>
@@ -416,7 +431,7 @@ const onDropLeave = (el: Element, done: () => void) => {
         </div>
         <div>
           <p class="ec-eyebrow ec-muted">Deliverables</p>
-          <p class="ec-brief-copy">1 brand film, 16:9 online cut<br />2 vertical concepts, 9:16</p>
+          <p class="ec-brief-copy">1 brand film, 16:9 online cut<br />2 vertical concepts, 9:16<br />2 vertical product films, 9:16</p>
         </div>
       </div>
 </div>
@@ -722,7 +737,7 @@ const onDropLeave = (el: Element, done: () => void) => {
         </div>
         <div class="ec-rule-col">
           <p class="ec-eyebrow">Review &amp; delivery</p>
-          <p class="ec-body-copy">Final review, agreed revisions, and delivery in the approved formats: one 16:9 online cut and two 9:16 verticals.</p>
+          <p class="ec-body-copy">Final review, agreed revisions, and delivery in the approved formats: one 16:9 online cut and four 9:16 verticals.</p>
         </div>
       </div>
 
@@ -739,18 +754,6 @@ const onDropLeave = (el: Element, done: () => void) => {
           </Transition>
         </div>
       </div>
-    </section>
-
-    <!-- The Crew -->
-    <section class="ec-wrap ec-section ec-crew-section">
-      <p class="ec-eyebrow">/ Behind the lab</p>
-      <h2 class="ec-h2 ec-h2--crew">The Crew</h2>
-      <p class="ec-crew-line">
-        <template v-for="(credit, idx) in project.credits" :key="credit.role">
-          • <span class="ec-crew-role">{{ credit.role }}</span> / {{ credit.name }}
-          <template v-if="idx < project.credits.length - 1">&nbsp; </template>
-        </template>
-      </p>
     </section>
   </div>
 </template>
@@ -779,10 +782,6 @@ const onDropLeave = (el: Element, done: () => void) => {
 
 .ec-section {
   padding-bottom: 14rem;
-}
-
-.ec-crew-section {
-  padding-bottom: 10rem;
 }
 
 .ec-eyebrow {
@@ -861,10 +860,6 @@ const onDropLeave = (el: Element, done: () => void) => {
 
 .ec-h2--tight {
   margin-bottom: 1.6rem;
-}
-
-.ec-h2--crew {
-  margin-top: 0;
 }
 
 .ec-stats-grid {
@@ -976,6 +971,15 @@ const onDropLeave = (el: Element, done: () => void) => {
 
 .ec-film-frame--9x16 {
   aspect-ratio: 9 / 16;
+}
+
+.ec-film-cover {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+  z-index: 3;
 }
 
 .ec-play-btn {
@@ -1739,15 +1743,23 @@ const onDropLeave = (el: Element, done: () => void) => {
   margin: 1.2rem 0 0;
 }
 
-.ec-crew-line {
-  font-size: 2.4rem;
-  line-height: 1.5;
-  margin: 0;
-  max-width: 110rem;
+/* The four verticals share one row, with the overview underneath. */
+@media (min-width: 768px) {
+  .ec-films-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ec-films-overview {
+    grid-column: 1 / -1;
+    max-width: 78rem;
+    padding: 4rem 0 0;
+  }
 }
 
-.ec-crew-role {
-  color: #b88a00;
+@media (min-width: 1024px) {
+  .ec-films-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 767px) {

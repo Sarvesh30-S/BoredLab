@@ -88,7 +88,8 @@ onMounted(async () => {
     bottom: 0.46296vw;
     left: 0.46296vw;
     right: 0.46296vw;
-    top: 16%;
+    /* The title above is sized in vw, so never start before its descenders end. */
+    top: max(16%, 12.9vw);
   }
 }
 

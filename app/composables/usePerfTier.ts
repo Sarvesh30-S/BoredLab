@@ -23,13 +23,14 @@ export function videoCandidates(
   isMobile: boolean,
   src: string,
   srcMobile?: string | null,
-  renditions?: { medium?: string | null, low?: string | null } | null,
+  renditions?: { high?: string | null, medium?: string | null, low?: string | null } | null,
 ): string[] {
+  const high = renditions?.high ?? null
   const medium = renditions?.medium ?? null
   const low = renditions?.low ?? null
   let order: (string | null | undefined)[]
-  if (tier === 'low') order = [low, medium, srcMobile, src]
-  else if (tier === 'medium') order = [medium, srcMobile, src]
-  else order = isMobile ? [srcMobile, medium, src] : [src]
+  if (tier === 'low') order = [low, medium, srcMobile, high, src]
+  else if (tier === 'medium') order = [medium, srcMobile, high, src]
+  else order = isMobile ? [srcMobile, medium, high, src] : [high, src]
   return [...new Set(order.filter((s): s is string => !!s))]
 }

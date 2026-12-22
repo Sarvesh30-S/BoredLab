@@ -38,9 +38,15 @@ export function useScrollTrigger(
     }, options.scope?.value ?? undefined)
   }
 
-  const cleanup = () => {
-    ctx?.revert()
-    mm?.revert()
+  // keepPose: stop everything but leave the elements as they are on screen.
+  const cleanup = (keepPose = false) => {
+    if (keepPose) {
+      ctx?.kill(false)
+      mm?.kill(false)
+    } else {
+      ctx?.revert()
+      mm?.revert()
+    }
     ctx = null
     mm = null
   }
@@ -85,7 +91,8 @@ export function useScrollTrigger(
   onUnmounted(() => {
     unmounted = true
     window.clearTimeout(transitionTimer)
-    cleanup()
+    // Unmounted by a page change, the DOM stays visible until the transition ends.
+    cleanup(isPageTransitioning.value)
   })
 
   return {

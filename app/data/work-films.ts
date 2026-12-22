@@ -29,10 +29,12 @@ export interface WorkFilm {
 }
 
 export const WORK_FILMS: WorkFilm[] = [
-  // Eclipse Solaire: 1 brand film + 2 vertical concepts
+  // Eclipse Solaire: 1 brand film + 2 vertical concepts + 2 vertical product films
   { file: 'eclipse-online-cut', project: 'eclipse-solaire', title: 'Brand Film: Online Cut', width: 1984, height: 1116, duration: '00:44' },
   { file: 'eclipse-vertical-01', project: 'eclipse-solaire', title: 'Vertical Concept 01', width: 1080, height: 1920, duration: '00:29' },
   { file: 'eclipse-vertical-02', project: 'eclipse-solaire', title: 'Vertical Concept 02', width: 1080, height: 1920, duration: '00:28' },
+  { file: 'eclipse-active', project: 'eclipse-solaire', title: 'Active', width: 1080, height: 1920, duration: '00:30' },
+  { file: 'eclipse-aqua-fusion', project: 'eclipse-solaire', title: 'Aqua Fusion', width: 1080, height: 1920, duration: '00:37' },
 
   // Neeman's: 4-film product series
   { file: 'neeman-product', project: 'neeman', title: 'The Product', width: 1280, height: 720, duration: '00:16' },
@@ -40,9 +42,8 @@ export const WORK_FILMS: WorkFilm[] = [
   { file: 'neeman-product-usecase', project: 'neeman', title: 'Everyday Use Case', width: 1280, height: 720, duration: '00:17' },
   { file: 'neeman-indian-culture', project: 'neeman', title: 'Indian Culture', width: 1280, height: 720, duration: '00:17' },
 
-  // Upstox: 2 campaign films
-  { file: 'upstox-us-stock', project: 'upstox', title: 'US Stocks: Main Film', width: 1920, height: 1080, duration: '00:37' },
-  { file: 'upstox-traders-assemble', project: 'upstox', title: 'Traders Assemble', width: 1920, height: 1080, duration: '00:37', note: 'Hindi, captioned' },
+  // Upstox: 1 campaign film
+  { file: 'upstox-us-stock', project: 'upstox', title: 'US Stocks Now Live', width: 1920, height: 1080, duration: '00:41' },
 
   // The Funeral: original AI short film
   { file: 'the-funeral', project: 'the-funeral', title: 'The Funeral', width: 2752, height: 1536, duration: '01:32' },

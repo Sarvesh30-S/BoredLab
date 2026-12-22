@@ -10,17 +10,12 @@ const figWrapperRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
 const acetateRef = ref<HTMLElement | null>(null)
 const isVideoPlaying = ref(true)
-const isTeamOpen = ref(false)
 
 const { setTheme } = useHeaderTheme()
 const { reducedMotion } = useReducedMotion()
 
 onMounted(() => {
   setTheme('light')
-})
-
-watch(isTeamOpen, (open) => {
-  setTheme(open ? 'dark' : 'light')
 })
 
 useScrollTrigger(
@@ -80,15 +75,14 @@ useScrollTrigger(
       trigger: heroRef.value,
       start: 'top top',
       end: 'bottom top+=32',
-      onEnter: () => setTheme(isTeamOpen.value ? 'dark' : 'light'),
+      onEnter: () => setTheme('light'),
       onEnterBack: () => {
-        setTheme(isTeamOpen.value ? 'dark' : 'light')
+        setTheme('light')
         isVideoPlaying.value = true
       },
       onLeave: () => {
         setTheme('dark')
         isVideoPlaying.value = false
-        isTeamOpen.value = false
       },
     })
   },
@@ -100,7 +94,6 @@ useScrollTrigger(
   <section
     ref="heroRef"
     class="case-hero"
-    :class="{ 'case-hero--team-open': isTeamOpen }"
   >
     <div class="case-hero__scroller">
       <div class="case-hero__sticky">
@@ -122,51 +115,12 @@ useScrollTrigger(
 
         <!-- Content overlay inside the lower-right acetate sheet -->
         <div ref="contentRef" class="case-hero__content">
-          <div class="case-hero__top">
-            <button
-              v-if="!project.hiddenModules?.includes('crew')"
-              type="button"
-              class="case-hero__crew-link"
-              @click="isTeamOpen = true"
-            >
-              <ArrowLink label="The Crew" />
-            </button>
-          </div>
-
           <div class="case-hero__bottom">
-            <h1 class="h1 case-hero__title">{{ project.title }}</h1>
+            <h1 class="h1 case-hero__title"><MorphIn :key="project.slug" :text="project.title" /></h1>
           </div>
         </div>
       </div>
     </div>
-
-    <!-- Floating Crew Modal Panel (.case-team-* transition from transitions.css) -->
-    <Transition name="case-team">
-      <div v-if="isTeamOpen" class="case-hero-team gutters">
-        <div class="case-hero-team__header">
-          <div>
-            <p class="p7 ttu fw440">/ BEHIND THE CURTAIN</p>
-            <h2 class="h1">The Crew</h2>
-          </div>
-          <button
-            type="button"
-            class="case-hero-team__close p7 ttu fw440"
-            aria-label="Close crew panel"
-            @click="isTeamOpen = false"
-          >
-            Close &times;
-          </button>
-        </div>
-
-        <p class="p3 fw470 slash-light module-team">
-          <span v-for="(credit, idx) in project.credits" :key="credit.role" class="module-team__item">
-            <b class="module-team__role">&bull;&nbsp;{{ credit.role }}</b>
-            <span class="module-team__name"> / {{ credit.name }}</span>
-            <template v-if="idx < project.credits.length - 1">&nbsp;&nbsp;</template>
-          </span>
-        </p>
-      </div>
-    </Transition>
   </section>
 </template>
 
@@ -217,9 +171,9 @@ useScrollTrigger(
   .case-hero__acetate,
   .case-hero__content {
     height: 77.4%;
-    left: auto;
-    right: 0.46296vw;
-    width: 87.847%;
+    left: 0;
+    right: 0;
+    width: 100%;
   }
 }
 
@@ -241,19 +195,6 @@ useScrollTrigger(
   }
 }
 
-.case-hero__top {
-  align-items: flex-start;
-  display: flex;
-  flex-direction: column;
-  gap: 1.2rem;
-}
-
-@media (min-width: 1024px) {
-  .case-hero__top {
-    gap: 0.92593vw;
-  }
-}
-
 .case-hero__slate {
   display: grid;
   grid-template-columns: repeat(3, auto);
@@ -270,9 +211,11 @@ useScrollTrigger(
 .case-hero__title {
   bottom: 2.4rem;
   color: var(--c-paper);
-  left: 1.6rem;
+  font-size: clamp(3.4rem, 5.2vw, 7.4rem);
+  left: 1.8rem;
+  line-height: 0.96;
   margin: 0;
-  max-width: calc(100% - 3.2rem);
+  max-width: min(36rem, calc(100% - 3.6rem));
   position: absolute;
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.28);
   z-index: 3;
@@ -281,8 +224,8 @@ useScrollTrigger(
 @media (min-width: 1024px) {
   .case-hero__title {
     bottom: 2.4vw;
-    left: 1.6vw;
-    max-width: calc(100% - 3.2vw);
+    left: 2.4vw;
+    max-width: 48vw;
   }
 }
 
@@ -309,52 +252,5 @@ useScrollTrigger(
     left: 0.46296vw;
     width: 8.21759vw;
   }
-}
-
-.case-hero__crew-link {
-  color: var(--c-paper);
-  display: inline-flex;
-  margin-top: 0.8rem;
-}
-
-/* Floating Crew Panel */
-.case-hero-team {
-  background-color: var(--c-canvas);
-  color: var(--c-ink);
-  display: flex;
-  flex-direction: column;
-  inset: 0;
-  justify-content: space-between;
-  padding-bottom: 4rem;
-  padding-top: 8rem;
-  position: fixed;
-  z-index: 300;
-}
-
-@media (min-width: 1024px) {
-  .case-hero-team {
-    padding-bottom: 4.62963vw;
-    padding-top: 6.94444vw;
-  }
-}
-
-.case-hero-team__header {
-  align-items: flex-start;
-  display: flex;
-  justify-content: space-between;
-}
-
-.case-hero-team__close {
-  border-bottom: 1px solid currentColor;
-  padding-bottom: 0.2rem;
-}
-
-.module-team {
-  line-height: 1.35;
-}
-
-.module-team__role {
-  color: var(--c-signal);
-  font-weight: 470;
 }
 </style>
