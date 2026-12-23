@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type gsapType from 'gsap'
 import { registerVideo, unregisterVideo } from '~/utils/video-manager'
-import { heroLogoRect, LOGO_FLIP, LOGO_GLYPHS, LOGO_VIEWBOX, type LogoPart } from '~/data/brand-logo'
+import { heroLogoRect, LOGO_BOX_SPAN, LOGO_COLORS, LOGO_FLIP, LOGO_GLYPHS, LOGO_VIEWBOX, type LogoPart } from '~/data/brand-logo'
 
 const ParticleWordmark = defineAsyncComponent(() => import('~/components/ui/ParticleWordmark.vue'))
 
@@ -508,8 +508,10 @@ onUnmounted(() => {
         </h1>
         <ParticleWordmark
           v-if="isVideoRevealed"
-          color="#f4f1ea"
-          accent-color="#fec52d"
+          :color="LOGO_COLORS.paper"
+          :accent-color="LOGO_COLORS.boxFrom"
+          :accent-end-color="LOGO_COLORS.boxTo"
+          :logo-ink="LOGO_COLORS.ink"
           :class="{ 'hero-particle--docking': isDocking }"
           @ready="isHeroLiquidReady = true"
           @lost="isHeroLiquidReady = false"
@@ -539,6 +541,11 @@ onUnmounted(() => {
           aria-hidden="true"
         >
           <defs>
+            <linearGradient id="intro-logo-box" gradientUnits="userSpaceOnUse" :x1="LOGO_BOX_SPAN.x0" y1="0" :x2="LOGO_BOX_SPAN.x1" y2="0">
+              <stop offset="0" :stop-color="LOGO_COLORS.boxFrom" />
+              <stop offset="1" :stop-color="LOGO_COLORS.boxTo" />
+            </linearGradient>
+
             <filter id="intro-pen-glow" x="-30%" y="-30%" width="160%" height="160%">
               <feGaussianBlur :stdDeviation="3 * introStrokeWidth" result="blur" />
               <feMerge>
@@ -715,7 +722,7 @@ onUnmounted(() => {
 }
 
 .hero-title {
-  color: #f4f1ea;
+  color: #ffffff;
   left: 50%;
   margin: 0;
   opacity: 0;
@@ -777,14 +784,17 @@ onUnmounted(() => {
 
 .particle-intro__outline {
   fill: none;
-  stroke: #f4f1ea;
+  stroke: #ffffff;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.particle-intro__outline--box,
+.particle-intro__outline--box {
+  stroke: url("#intro-logo-box");
+}
+
 .particle-intro__outline--lab {
-  stroke: #fec52d;
+  stroke: #ffc42f;
 }
 
 .particle-intro__glow {
@@ -809,15 +819,15 @@ onUnmounted(() => {
 }
 
 .particle-intro__fill--word {
-  fill: #f4f1ea;
+  fill: #ffffff;
 }
 
 .particle-intro__fill--box {
-  fill: #fec52d;
+  fill: url("#intro-logo-box");
 }
 
 .particle-intro__fill--lab {
-  fill: #0b0b0b;
+  fill: #000000;
 }
 
 /* ── Hero HUD ────────────────────────────────────────────────────────────── */

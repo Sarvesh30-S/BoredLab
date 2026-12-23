@@ -11,7 +11,7 @@
 defineProps<{ text: string }>()
 
 /** On a page change, hold the soft shape for most of the 0.8s slide. */
-const delay = useNuxtApp().isHydrating ? '0s' : '0.45s'
+const delay = import.meta.server || useNuxtApp().isHydrating ? '0s' : '0.45s'
 </script>
 
 <template>

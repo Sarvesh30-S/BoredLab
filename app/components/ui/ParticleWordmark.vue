@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { drawLogo, heroLogoRect, type LogoPart } from '~/data/brand-logo'
+import { drawLogo, heroLogoRect, LOGO_BOX_SPAN, LOGO_COLORS, LOGO_VIEWBOX, logoBoxGradient, type LogoPart } from '~/data/brand-logo'
 
 /**
  * ParticleWordmark: The Bored Lab logo in the hero, which breaks into small
@@ -27,13 +27,16 @@ import { drawLogo, heroLogoRect, type LogoPart } from '~/data/brand-logo'
 const props = withDefaults(
   defineProps<{
     color?: string
+    /** The Lab box runs from accentColor to accentEndColor. */
     accentColor?: string
+    accentEndColor?: string
     logoInk?: string
   }>(),
   {
-    color: '#f4f1ea',
-    accentColor: '#fec52d',
-    logoInk: '#0b0b0b',
+    color: LOGO_COLORS.paper,
+    accentColor: LOGO_COLORS.boxFrom,
+    accentEndColor: LOGO_COLORS.boxTo,
+    logoInk: LOGO_COLORS.ink,
   },
 )
 
@@ -114,6 +117,8 @@ uniform float uStep;
 uniform bool uErase;
 uniform vec3 uBase[3];
 uniform vec3 uHi[3];
+uniform vec3 uBoxEnd;
+uniform vec2 uBoxSpan;
 out vec3 vColor;
 out float vSize;
 out float vPoint;
@@ -132,7 +137,10 @@ void main() {
   // Pad the point so the square's anti-aliased edge fits inside it.
   vPoint = ceil(vSize) + 2.0;
   gl_PointSize = vPoint;
-  vColor = mix(uBase[cls], uHi[cls], t);
+  // A piece of the box carries the gradient colour of its home.
+  float along = clamp((aHome.x - uBoxSpan.x) / (uBoxSpan.y - uBoxSpan.x), 0.0, 1.0);
+  vec3 base = cls == 1 ? mix(uBase[1], uBoxEnd, along) : uBase[cls];
+  vColor = mix(base, uHi[cls], t);
 }`
 
 const FRAG_PIECE = `#version 300 es
@@ -265,7 +273,7 @@ const build = () => {
   mask.height = Math.ceil(logo.height) + 2
   const mctx = mask.getContext('2d', { willReadFrequently: true })
   if (!cctx || !mctx) return
-  const paint: Record<LogoPart, string> = { word: props.color, box: props.accentColor, lab: props.logoInk }
+  const paint: Record<LogoPart, string | CanvasGradient> = { word: props.color, box: logoBoxGradient(cctx), lab: props.logoInk }
   drawLogo(cctx, logo.x * dpr - x0, logo.y * dpr - y0, logo.width * dpr, (part) => paint[part])
   const channel: Record<LogoPart, string> = { word: '#ff0000', box: '#00ff00', lab: '#0000ff' }
   drawLogo(mctx, logo.x - mx, logo.y - my, logo.width, (part) => channel[part])
@@ -316,6 +324,12 @@ const build = () => {
   const accent = hexToRgb(props.accentColor)
   gl.uniform3fv(gl.getUniformLocation(piece, 'uBase'), [...paper, ...accent, ...hexToRgb(props.logoInk)])
   gl.uniform3fv(gl.getUniformLocation(piece, 'uHi'), [...accent, ...paper, ...accent])
+  gl.uniform3fv(gl.getUniformLocation(piece, 'uBoxEnd'), hexToRgb(props.accentEndColor))
+  gl.uniform2f(
+    gl.getUniformLocation(piece, 'uBoxSpan'),
+    logo.x + (LOGO_BOX_SPAN.x0 - LOGO_VIEWBOX.x) * logo.scale,
+    logo.x + (LOGO_BOX_SPAN.x1 - LOGO_VIEWBOX.x) * logo.scale,
+  )
 
   draw(1)
   emit('ready')

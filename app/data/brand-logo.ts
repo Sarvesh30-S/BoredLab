@@ -28,6 +28,13 @@ export const LOGO_ASPECT = LOGO_VIEWBOX.w / LOGO_VIEWBOX.h
 /** SVG transform that turns the PDF's y-up space into screen space. */
 export const LOGO_FLIP = 'matrix(1 0 0 -1 0 360)'
 
+/**
+ * The official colours. The Lab box runs left to right from yellow to orange,
+ * across its corner square; x0/x1 are that span in the PDF's own space.
+ */
+export const LOGO_COLORS = { paper: '#ffffff', ink: '#000000', boxFrom: '#ffc42f', boxTo: '#f28732' } as const
+export const LOGO_BOX_SPAN = { x0: 219.739, x1: 292.359 } as const
+
 export const LOGO_BOX_PATH = 'M282.289 200.53L282.289 190.49L219.739 190.49L219.739 159.47L282.308 159.47L282.308 190.46L292.359 190.46L292.359 200.53Z'
 
 export const LOGO_WORD_GLYPHS: LogoGlyph[] = [
@@ -64,16 +71,25 @@ export function heroLogoRect(w: number, h: number): { x: number; y: number; widt
   return { x: (w - width) / 2, y: (h - height) / 2, width, height, scale: height / LOGO_VIEWBOX.h }
 }
 
+/** The Lab box gradient, for drawLogo(). */
+export function logoBoxGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  const g = ctx.createLinearGradient(LOGO_BOX_SPAN.x0, 0, LOGO_BOX_SPAN.x1, 0)
+  g.addColorStop(0, LOGO_COLORS.boxFrom)
+  g.addColorStop(1, LOGO_COLORS.boxTo)
+  return g
+}
+
 /**
  * Draws the logo into a 2D canvas so that its viewBox fills (x, y, width, height).
- * `fill` picks the colour per part; return null to skip that part.
+ * `fill` picks the paint per part; return null to skip that part. A gradient is
+ * read in logo space (see logoBoxGradient).
  */
 export function drawLogo(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   width: number,
-  fill: (part: LogoPart) => string | null,
+  fill: (part: LogoPart) => string | CanvasGradient | null,
 ): void {
   const s = width / LOGO_VIEWBOX.w
   for (const g of LOGO_GLYPHS) {

@@ -230,8 +230,9 @@ onBeforeUnmount(() => {
   }
 }
 
+/* The official logo is pure white or pure black, not the site's paper and ink. */
 .header-logo__link {
-  color: var(--c-paper);
+  color: #ffffff;
   display: block;
   height: 3.18rem;
   position: relative;
@@ -263,16 +264,7 @@ onBeforeUnmount(() => {
 
 .header--dark .header-logo__link,
 .header--nav-open .header-logo__link {
-  color: var(--c-ink);
-}
-
-/* The open menu is a signal-yellow panel: invert the Lab box so it stays visible. */
-.header--nav-open .header-logo__mark :deep(.brand-logo__box) {
-  fill: var(--c-ink);
-}
-
-.header--nav-open .header-logo__mark :deep(.brand-logo__lab) {
-  fill: var(--c-signal);
+  color: #000000;
 }
 
 .dot {
