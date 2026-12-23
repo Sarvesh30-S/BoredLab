@@ -1,10 +1,8 @@
 /**
  * Keeps a clicked accordion row on screen while panels open and close.
  *
- * Opening one row closes the one above it, which can remove several screens of
- * content over the reader's head. The row is held in place every frame of the
- * animation, and when it opens it glides to just under the header so its
- * details start in view.
+ * The row is held in place every frame of the animation, and when it opens it
+ * glides to just under the header so its details start in view.
  */
 const HOLD_MS = 900
 const GLIDE_MS = 620

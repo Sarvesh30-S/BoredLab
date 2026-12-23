@@ -120,11 +120,15 @@ const deliveryStills = [
   '/media/work/eclipse-solaire/eclipse-online-cut-still-03.jpg',
 ]
 
-const openChapter = ref<string | null>(null)
+/** Chapters stay open until their own row is clicked again. */
+const openChapters = ref<string[]>([])
 const { holdRow } = useAccordionAnchor()
 const toggleChapter = (id: string, event: MouseEvent) => {
-  holdRow(event.currentTarget as HTMLElement, openChapter.value !== id)
-  openChapter.value = openChapter.value === id ? null : id
+  const opening = !openChapters.value.includes(id)
+  holdRow(event.currentTarget as HTMLElement, opening)
+  openChapters.value = opening
+    ? [...openChapters.value, id]
+    : openChapters.value.filter((open) => open !== id)
 }
 
 const onDropBeforeEnter = (el: Element) => {
@@ -392,8 +396,8 @@ const onDropLeave = (el: Element, done: () => void) => {
           <button
             type="button"
             class="ec-index-row"
-            :class="{ 'is-open': openChapter === item.id }"
-            :aria-expanded="openChapter === item.id"
+            :class="{ 'is-open': openChapters.includes(item.id) }"
+            :aria-expanded="openChapters.includes(item.id)"
             @click="toggleChapter(item.id, $event)"
           >
             <span class="ec-index-row__num">{{ item.n }}</span>
@@ -410,7 +414,7 @@ const onDropLeave = (el: Element, done: () => void) => {
             @before-leave="onDropBeforeLeave"
             @leave="onDropLeave"
           >
-            <div v-if="openChapter === item.id" class="ec-accordion-body">
+            <div v-if="openChapters.includes(item.id)" class="ec-accordion-body">
             <div v-if="item.id === 'ch-brief'" class="ec-accordion-panel">
 <div class="ec-chapter-bar">
         <span>01 · Understand the brief</span>
@@ -444,7 +448,7 @@ const onDropLeave = (el: Element, done: () => void) => {
       <h2 class="ec-h2 ec-h2--tight">Concept &amp; Script</h2>
       <p class="ec-subhead">“{{ p.concept.title }}” · {{ p.concept.format }}</p>
       <p class="ec-big-statement">
-        Two dots of colour, and the whole world <span class="ec-blush-hl">blushes.</span>
+        Two dots of colour, and the whole world blushes.
       </p>
 
       <div class="ec-three-col">
@@ -1206,11 +1210,6 @@ const onDropLeave = (el: Element, done: () => void) => {
   line-height: 0.95;
   margin: 0 0 6.4rem;
   max-width: 18ch;
-}
-
-.ec-blush-hl {
-  background: #e7c6ca;
-  padding: 0 0.8rem;
 }
 
 .ec-accent-hl {

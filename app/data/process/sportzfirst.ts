@@ -2,7 +2,7 @@ import type { CaseContent, CaseFrame } from './case-study'
 
 /**
  * SportzFirst case study content. Frames come from the finished reels.
- * Reel 02's booking screens show a person's contact details: keep those frames out.
+ * Reel 01's (sportzfirst-reel-02.mp4) booking screens show a person's contact details: keep those frames out.
  */
 const frame = (name: string, label: string, note?: string): CaseFrame => ({
   src: `/media/work/sportzfirst/frames/${name}.jpg`,
@@ -26,8 +26,8 @@ export const SPORTZFIRST_CASE: CaseContent = {
     label: 'End lines',
     count: '02',
     rows: [
-      { title: 'Turn every game into rewards', sub: 'Reel 02', kind: 'End card' },
-      { title: 'Level up your game', sub: 'Reel 04', kind: 'End card' },
+      { title: 'Turn every game into rewards', sub: 'Reel 01', kind: 'End card' },
+      { title: 'Level up your game', sub: 'Reel 02', kind: 'End card' },
     ],
   },
   processIntro:
@@ -46,9 +46,9 @@ export const SPORTZFIRST_CASE: CaseContent = {
       ],
     },
     {
-      id: 'reel-02',
+      id: 'reel-01',
       n: '02',
-      title: 'Reel 02',
+      title: 'Reel 01',
       note: 'From space to the pitch',
       text: 'Fall from orbit to a floodlit ground in Ahmedabad, and start playing.',
       beats: {
@@ -75,9 +75,9 @@ export const SPORTZFIRST_CASE: CaseContent = {
       ],
     },
     {
-      id: 'reel-04',
+      id: 'reel-02',
       n: '03',
-      title: 'Reel 04',
+      title: 'Reel 02',
       note: 'The ball fills the screen',
       text: 'A serve seen from above, and a ball that comes straight at you.',
       beats: {

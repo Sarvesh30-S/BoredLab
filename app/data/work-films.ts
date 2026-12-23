@@ -58,8 +58,8 @@ export const WORK_FILMS: WorkFilm[] = [
   { file: 'gufic-explainer', project: 'gufic', title: 'Product Explainer', width: 1920, height: 1080, duration: '02:02' },
 
   // SportzFirst: 2 vertical reels
-  { file: 'sportzfirst-reel-02', project: 'sportzfirst', title: 'Reel 02', width: 1080, height: 1920, duration: '00:13' },
-  { file: 'sportzfirst-reel-04', project: 'sportzfirst', title: 'Reel 04', width: 1080, height: 1920, duration: '00:13' },
+  { file: 'sportzfirst-reel-02', project: 'sportzfirst', title: 'Reel 01', width: 1080, height: 1920, duration: '00:13' },
+  { file: 'sportzfirst-reel-04', project: 'sportzfirst', title: 'Reel 02', width: 1080, height: 1920, duration: '00:13' },
 
   // Salus diverter
   { file: 'diverter-reel', project: 'diverter', title: 'Diverter Reel', width: 1244, height: 1660, duration: '00:17' },

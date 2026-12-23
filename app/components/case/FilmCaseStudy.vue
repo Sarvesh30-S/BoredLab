@@ -43,19 +43,21 @@ const shape = computed(() => ({
 
 const playing = ref<number | null>(null)
 
-const openId = ref<string | null>(null)
+/** Stages stay open until their own row is clicked again. */
+const openIds = ref<string[]>([])
 // Panels mount on first open and then stay, so the close animation has content.
 const mounted = reactive(new Set<string>())
 const { holdRow } = useAccordionAnchor()
 const toggle = async (id: string, event: MouseEvent) => {
-  holdRow(event.currentTarget as HTMLElement, openId.value !== id)
-  if (openId.value === id) {
-    openId.value = null
+  const opening = !openIds.value.includes(id)
+  holdRow(event.currentTarget as HTMLElement, opening)
+  if (!opening) {
+    openIds.value = openIds.value.filter((open) => open !== id)
     return
   }
   mounted.add(id)
   await nextTick()
-  openId.value = id
+  if (!openIds.value.includes(id)) openIds.value = [...openIds.value, id]
 }
 
 // Page height changed: keep the next-project card's scroll positions right.
@@ -175,12 +177,12 @@ const onPanelSettled = (event: TransitionEvent) => {
       </div>
 
       <div class="fc-process">
-        <div v-for="c in content.chapters" :key="c.id" class="fc-step" :class="{ 'is-open': openId === c.id }">
+        <div v-for="c in content.chapters" :key="c.id" class="fc-step" :class="{ 'is-open': openIds.includes(c.id) }">
           <h3 class="fc-step__heading">
             <button
               type="button"
               class="fc-step__row"
-              :aria-expanded="openId === c.id"
+              :aria-expanded="openIds.includes(c.id)"
               :aria-controls="`fc-${c.id}`"
               @click="toggle(c.id, $event)"
             >
@@ -191,7 +193,7 @@ const onPanelSettled = (event: TransitionEvent) => {
             </button>
           </h3>
 
-          <div :id="`fc-${c.id}`" class="fc-panel" :inert="openId !== c.id" @transitionend="onPanelSettled">
+          <div :id="`fc-${c.id}`" class="fc-panel" :inert="!openIds.includes(c.id)" @transitionend="onPanelSettled">
             <div class="fc-panel__clip">
               <div v-if="mounted.has(c.id)" class="fc-panel__body">
                 <p v-if="c.text" class="fc-panel__text">{{ c.text }}</p>

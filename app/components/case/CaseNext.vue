@@ -67,12 +67,6 @@ useScrollTrigger(
         <div ref="cardRef" class="case-footer__content--main">
           <div class="case-footer__acetate acetate" aria-hidden="true" />
           <div class="case-footer__card-inner">
-            <div class="case-footer__slate p7 ttu fw440">
-              <span>24FPS</span>
-              <span>{{ nextProject.category }}</span>
-              <span>&bull; {{ nextProject.duration }}</span>
-              <span>BOREDLABS &copy; MMXXVI</span>
-            </div>
             <h2 class="h1 case-footer__title">{{ nextProject.title }}</h2>
           </div>
         </div>
@@ -156,18 +150,9 @@ useScrollTrigger(
 }
 
 .case-footer__card-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 1.2rem;
-  padding: 1rem 6vw 1rem 5vw;
+  padding: 2.4rem 6vw 1rem 5vw;
   position: relative;
   z-index: 2;
-}
-
-.case-footer__slate {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  justify-content: space-between;
 }
 
 .case-footer__title {
