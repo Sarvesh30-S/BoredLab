@@ -240,6 +240,9 @@ useScrollTrigger(
 }
 
 .home-featured-work-asset {
+  /* Phone and tablet: room for the logo and one title line, the video gets the rest */
+  --card-top: 11.2rem;
+
   height: 100dvh;
   left: 0;
   pointer-events: none;
@@ -262,7 +265,7 @@ useScrollTrigger(
 .home-featured-work-asset__title-wrapper {
   align-items: flex-end;
   display: flex;
-  height: 24%;
+  height: var(--card-top);
   justify-content: space-between;
   padding-bottom: 2rem;
 }
@@ -277,7 +280,7 @@ useScrollTrigger(
 
 @media (max-width: 767px) {
   .home-featured-work-asset__title {
-    max-width: 60%;
+    white-space: nowrap;
   }
 
   .home-featured-work-asset__title.h2--s {
@@ -300,15 +303,16 @@ useScrollTrigger(
 }
 
 .home-featured-work-asset__fig-wrapper {
-  height: 100%;
+  height: calc(100% - var(--card-top));
   left: 0;
   position: absolute;
-  top: 24%;
+  top: var(--card-top);
   width: 100%;
 }
 
 @media (min-width: 1024px) {
   .home-featured-work-asset__fig-wrapper {
+    height: 100%;
     top: max(23%, 14.6vw); /* stays below the frame guide label on short windows */
   }
 }

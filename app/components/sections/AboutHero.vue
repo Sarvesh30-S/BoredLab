@@ -145,7 +145,6 @@ onMounted(() => {
 }
 
 .about-hero__stage {
-  background-color: var(--c-canvas);
   height: 100vh;
   height: 100svh;
   overflow: hidden;

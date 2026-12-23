@@ -31,7 +31,6 @@ const services = [
 
 <style scoped>
 .services {
-  background-color: var(--c-paper);
   padding-top: 9rem;
   position: relative;
 }

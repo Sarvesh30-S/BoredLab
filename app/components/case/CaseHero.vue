@@ -12,7 +12,6 @@ const acetateRef = ref<HTMLElement | null>(null)
 const isVideoPlaying = ref(true)
 
 const { setTheme } = useHeaderTheme()
-const { reducedMotion } = useReducedMotion()
 
 onMounted(() => {
   setTheme('light')
@@ -21,18 +20,6 @@ onMounted(() => {
 useScrollTrigger(
   ({ gsap, ScrollTrigger }) => {
     if (!heroRef.value || !figWrapperRef.value || !contentRef.value || !acetateRef.value) return
-
-    // Subtle entrance settle matching reference case-study load
-    if (!reducedMotion.value) {
-      gsap.from([contentRef.value, acetateRef.value], {
-        xPercent: -1.6,
-        yPercent: 19.5,
-        rotate: 1,
-        duration: 0.9,
-        ease: 'expoOut',
-        clearProps: 'transform',
-      })
-    }
 
     // CaseHero scroll scrub (0 -> 100vh), measured on the reference:
     // figWrapper: yPercent 0 -> -10%
@@ -54,9 +41,6 @@ useScrollTrigger(
         },
         0,
       )
-      // fromTo (not to): the entrance tween above is still offsetting these
-      // elements when this timeline is built, and a plain .to() would record
-      // that offset as its start value.
       .fromTo(
         [contentRef.value, acetateRef.value],
         { xPercent: 0, yPercent: 0, rotate: 0 },

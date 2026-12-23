@@ -141,6 +141,16 @@ onBeforeUnmount(() => cleanup?.())
               :muted="true"
               :preview="true"
             />
+            <!-- Some films open on black, so a resting tile shows its still -->
+            <img
+              v-if="!isTouch && t.poster"
+              class="ws-tile__still"
+              :class="{ 'ws-tile__still--whole': t.portrait }"
+              :src="t.poster"
+              alt=""
+              loading="lazy"
+              decoding="async"
+            >
             <span class="ws-vf" aria-hidden="true"><i /><i /><i /><i /></span>
             <span class="ws-tile__time p7 fw440" aria-hidden="true">{{ t.p.duration }}</span>
           </figure>
@@ -510,6 +520,49 @@ onBeforeUnmount(() => cleanup?.())
 @media (prefers-reduced-motion: reduce) {
   .ws * {
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* The project name leads, its details follow. */
+.ws-tile__title {
+  font-size: 2.2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@media (min-width: 1024px) {
+  .ws-tile__title {
+    font-size: 1.6vw;
+  }
+}
+
+.ws-tile__media :deep(.media-slot) {
+  isolation: isolate; /* keeps the film's own layers under the still */
+}
+
+.ws-tile__still {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity 0.35s var(--ease-expo-out);
+  width: 100%;
+  z-index: 1;
+}
+
+.ws-tile__still--whole {
+  object-fit: contain;
+}
+
+.ws-tile--on .ws-tile__still {
+  opacity: 0;
+}
+
+/* Touch screens play each film in view, so nothing may cover it. */
+@media (hover: none) {
+  .ws-tile__still {
+    display: none;
   }
 }
 </style>

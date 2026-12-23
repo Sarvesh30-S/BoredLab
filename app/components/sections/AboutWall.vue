@@ -66,7 +66,7 @@ useScrollTrigger(
 <template>
   <section ref="rootRef" class="wall">
     <h2 class="wall__title gutters">
-      Shoes, sunscreen, <span class="wall__line">one dead spreadsheet.</span>
+      If you can imagine it, <span class="wall__line">we can film it.</span>
     </h2>
     <div
       v-for="(strip, i) in strips"

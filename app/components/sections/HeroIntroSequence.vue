@@ -51,17 +51,19 @@ const isVideoPaused = ref(false)
 // so scrolling does not re-render this component every frame.
 let evaporateProgress = 0
 const isDocking = ref(false)
-const particleRef = ref<{ setEvaporate: (v: number) => void } | null>(null)
 let cachedHeaderMark: HTMLElement | null = null
 
 /** Scroll progress at which the hero logo has docked into the header. */
 const LOGO_HANDOFF_AT = 0.57
 // True while the logo is on the hero stage: the header hides its own copy until the hand-off.
 const logoInHero = useState<boolean>('brand-logo-in-hero', () => false)
+// True while the hero hides the whole page, so the dot grid behind it can rest.
+const heroCoversPage = useState<boolean>('hero-covers-page', () => false)
 
 const updateLogoDock = (p: number, scrollProgress: number) => {
   const docking = p > 0.005
   if (isDocking.value !== docking) isDocking.value = docking
+  if (heroCoversPage.value === docking) heroCoversPage.value = !docking
 
   const titleEl = titleRef.value
   const stickyEl = stickyRef.value
@@ -114,14 +116,10 @@ const updateLogoDock = (p: number, scrollProgress: number) => {
 
 const setEvaporate = (p: number, scrollProgress = p * 0.92) => {
   evaporateProgress = p
-  // Keep ParticleWordmark at rest (0) so it never scatters into particles on outro.
-  particleRef.value?.setEvaporate(0)
   updateLogoDock(p, scrollProgress)
   const inHero = p < LOGO_HANDOFF_AT
   if (logoInHero.value !== inHero) logoInHero.value = inHero
 }
-// The canvas mounts after the intro: keep it at rest (0).
-watch(particleRef, (pw) => pw?.setEvaporate(0))
 
 const heroPosterSrc = '/media/video/vid-home-hero-poster.webp'
 const isMobileViewport = ref(false)
@@ -236,6 +234,7 @@ onMounted(async () => {
   if (!import.meta.client) return
   setTheme('light')
   logoInHero.value = evaporateProgress < LOGO_HANDOFF_AT
+  heroCoversPage.value = evaporateProgress <= 0.005
   isMobileViewport.value = window.innerWidth < 1024
   heroTierReady.value = true
   if (videoRef.value) registerVideo(videoRef.value, 'ambient')
@@ -455,6 +454,7 @@ onBeforeUnmount(() => {
 
 onUnmounted(() => {
   logoInHero.value = false
+  heroCoversPage.value = false
   introTl?.kill()
   introTl = null
   unlockScroll()
@@ -508,12 +508,11 @@ onUnmounted(() => {
         </h1>
         <ParticleWordmark
           v-if="isVideoRevealed"
-          logo
           color="#f4f1ea"
           accent-color="#fec52d"
           :class="{ 'hero-particle--docking': isDocking }"
-          ref="particleRef"
           @ready="isHeroLiquidReady = true"
+          @lost="isHeroLiquidReady = false"
         />
 
         <div class="upper-hud" :class="{ 'upper-hud--visible': isVideoRevealed }">

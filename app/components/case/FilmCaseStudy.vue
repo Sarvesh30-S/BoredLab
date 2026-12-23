@@ -73,19 +73,19 @@ const onPanelSettled = (event: TransitionEvent) => {
       <p class="fc-label fc-intro__label">/ Behind the lab</p>
       <dl class="fc-meta">
         <div>
-          <dt class="fc-label">Assignment</dt>
+          <dt class="fc-head">Assignment</dt>
           <dd>{{ project.assignment }}</dd>
         </div>
         <div>
-          <dt class="fc-label">What we created</dt>
+          <dt class="fc-head">What we created</dt>
           <dd>{{ project.created }}</dd>
         </div>
         <div>
-          <dt class="fc-label">Our approach</dt>
+          <dt class="fc-head">Our approach</dt>
           <dd>{{ project.approach }}</dd>
         </div>
         <div>
-          <dt class="fc-label">Client</dt>
+          <dt class="fc-head">Client</dt>
           <dd>{{ project.client }}<br><span class="fc-muted">{{ content.clientNote }}</span></dd>
         </div>
       </dl>
@@ -105,7 +105,7 @@ const onPanelSettled = (event: TransitionEvent) => {
       <div class="fc-tables">
         <div>
           <p class="fc-table-head fc-label">
-            <span>/ {{ films.length > 1 ? 'Films' : 'Film' }}</span><span>{{ content.runtime }} total</span>
+            <span class="fc-head">{{ films.length > 1 ? 'The films' : 'The film' }}</span><span>{{ content.runtime }} total</span>
           </p>
           <div v-for="f in films" :key="f.n" class="fc-row">
             <span class="fc-row__n">{{ f.n }}</span>
@@ -114,7 +114,7 @@ const onPanelSettled = (event: TransitionEvent) => {
           </div>
         </div>
         <div>
-          <p class="fc-table-head fc-label"><span>/ {{ content.table.label }}</span><span>{{ content.table.count }}</span></p>
+          <p class="fc-table-head fc-label"><span class="fc-head">{{ content.table.label }}</span><span>{{ content.table.count }}</span></p>
           <div v-for="(s, idx) in content.table.rows" :key="s.title" class="fc-row">
             <span class="fc-row__n">{{ pad(idx + 1) }}</span>
             <span class="fc-row__title">{{ s.title }}<span class="fc-row__sub">{{ s.sub }}</span></span>
@@ -158,7 +158,7 @@ const onPanelSettled = (event: TransitionEvent) => {
         </figure>
 
         <div class="fc-overview">
-          <p class="fc-label">/ Overview</p>
+          <h3 class="fc-head">Overview</h3>
           <p class="fc-overview__copy">{{ project.overview }}</p>
         </div>
       </div>
@@ -197,13 +197,13 @@ const onPanelSettled = (event: TransitionEvent) => {
 
                 <dl v-if="c.facts" class="fc-facts">
                   <div v-for="fact in c.facts" :key="fact.label">
-                    <dt class="fc-label">{{ fact.label }}</dt>
+                    <dt class="fc-head">{{ fact.label }}</dt>
                     <dd>{{ fact.text }}</dd>
                   </div>
                 </dl>
 
                 <div v-if="c.beats">
-                  <p class="fc-table-head fc-label"><span>{{ c.beats.label }}</span><span>{{ c.beats.rows.length }}</span></p>
+                  <p class="fc-table-head fc-label"><span class="fc-head">{{ c.beats.label }}</span><span>{{ c.beats.rows.length }}</span></p>
                   <div v-for="(b, bi) in c.beats.rows" :key="b.time" class="fc-beat">
                     <span class="fc-beat__time">{{ b.time }}</span>
                     <span class="fc-beat__title">{{ pad(bi + 1) }} · {{ b.title }}</span>
@@ -213,7 +213,7 @@ const onPanelSettled = (event: TransitionEvent) => {
                 </div>
 
                 <div v-if="c.notes">
-                  <p class="fc-table-head fc-label"><span>{{ c.notes.label }}</span><span>{{ c.notes.rows.length }}</span></p>
+                  <p class="fc-table-head fc-label"><span class="fc-head">{{ c.notes.label }}</span><span>{{ c.notes.rows.length }}</span></p>
                   <div v-for="(q, qi) in c.notes.rows" :key="q.quote" class="fc-note">
                     <span class="fc-row__n">{{ pad(qi + 1) }}</span>
                     <span class="fc-note__quote">“{{ q.quote }}”</span>
@@ -223,7 +223,7 @@ const onPanelSettled = (event: TransitionEvent) => {
 
                 <div v-for="(g, gi) in c.groups" :key="gi" class="fc-group">
                   <p v-if="g.label" class="fc-table-head fc-label">
-                    <span>{{ g.label }}</span><span>{{ g.count }}</span>
+                    <span class="fc-head">{{ g.label }}</span><span>{{ g.count }}</span>
                   </p>
                   <div class="fc-frames" :class="{ 'fc-frames--three': g.frames.length % 3 === 0 && g.frames.length < 12 }">
                     <figure v-for="fr in g.frames" :key="fr.src">
@@ -824,6 +824,156 @@ const onPanelSettled = (event: TransitionEvent) => {
   .fc-step__row > *,
   .fc-play__chip {
     transition: none;
+  }
+}
+
+/* Reading order at a glance: bold headings, smaller and softer text under them. */
+.fc-head {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-transform: none;
+}
+
+.fc-meta dd,
+.fc-facts dd,
+.fc-copy,
+.fc-overview__copy {
+  color: rgba(11, 11, 11, 0.72);
+  font-size: 1.7rem;
+  line-height: 1.5;
+}
+
+.fc-overview__copy {
+  max-width: 58ch;
+}
+
+.fc-table-head {
+  align-items: baseline;
+}
+
+.fc-stat__label {
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-transform: none;
+}
+
+.fc-stat__note {
+  color: rgba(11, 11, 11, 0.65);
+  font-size: 1.4rem;
+  line-height: 1.3;
+}
+
+.fc-row__title,
+.fc-film__title,
+.fc-step__title,
+.fc-beat__title,
+.fc-display {
+  font-weight: 600;
+}
+
+.fc-row__sub {
+  color: rgba(11, 11, 11, 0.65);
+  font-weight: 400;
+}
+
+@media (max-width: 767px) {
+  .fc-intro {
+    padding-bottom: 7.2rem;
+    padding-top: 4.8rem;
+  }
+
+  .fc-section {
+    padding-bottom: 8.8rem;
+  }
+
+  .fc-intro__label {
+    margin-top: 4.8rem;
+  }
+
+  .fc-meta {
+    gap: 0;
+    padding-top: 0;
+  }
+
+  .fc-meta > div {
+    padding: 1.6rem 0;
+  }
+
+  .fc-meta > div + div {
+    border-top: 1px solid rgba(11, 11, 11, 0.16);
+  }
+
+  .fc-meta dd {
+    font-size: 1.6rem;
+    margin-top: 0.4rem;
+  }
+
+  .fc-display {
+    margin: 1.2rem 0 2.8rem;
+  }
+
+  /* Two numbers a row instead of one: half the scrolling. */
+  .fc-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fc-stat {
+    min-height: 15rem;
+  }
+
+  .fc-stat__value {
+    font-size: min(6.4rem, 38cqi);
+  }
+
+  .fc-tables {
+    margin-top: 4.8rem;
+  }
+
+  .fc-split {
+    gap: 0;
+    margin-bottom: 3.2rem;
+  }
+
+  .fc-step__row {
+    gap: 0.3rem 1.2rem;
+    grid-template-columns: 2rem minmax(0, 1fr) 1.6rem;
+    padding: 1.5rem 0.8rem;
+  }
+
+  .fc-step__note {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .fc-step__arrow {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+.is-open .fc-step__note {
+  color: rgba(11, 11, 11, 0.92);
+}
+
+@media (max-width: 1023px) {
+  /* Keeps each film's name with its own picture. */
+  .fc-films {
+    row-gap: 3.2rem;
+  }
+
+  .fc-film--main {
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .fc-step__row:hover .fc-step__title,
+  .is-open .fc-step__title {
+    transform: none;
   }
 }
 </style>

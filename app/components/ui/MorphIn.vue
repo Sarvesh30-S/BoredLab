@@ -4,16 +4,15 @@
  *
  * The inner layer goes from a wide blur to sharp while the outer one applies a
  * hard alpha threshold, so the soft shapes read as ink pulling into letters.
- * It is CSS only (server-rendered text never flashes first), held until the
- * page transition is over, and all filters are gone once it ends.
+ * It is CSS only (server-rendered text never flashes first) and runs while the
+ * page slides in, so the text is sharp as the page lands. All filters are gone
+ * once it ends.
  */
 defineProps<{ text: string }>()
-
-const isPageTransitioning = useState<boolean>('boredlab-page-transitioning', () => false)
 </script>
 
 <template>
-  <span class="morph-in" :class="{ 'morph-in--wait': isPageTransitioning }">
+  <span class="morph-in">
     <svg class="morph-in__defs" width="0" height="0" aria-hidden="true" focusable="false">
       <filter id="morph-in-threshold" x="-20%" y="-60%" width="140%" height="220%">
         <feColorMatrix
@@ -38,16 +37,11 @@ const isPageTransitioning = useState<boolean>('boredlab-page-transitioning', () 
 
 @media (prefers-reduced-motion: no-preference) {
   .morph-in {
-    animation: morph-in-threshold 1.4s linear 0.15s backwards;
+    animation: morph-in-threshold 0.85s linear backwards;
   }
 
   .morph-in__text {
-    animation: morph-in-text 1.4s linear 0.15s backwards;
-  }
-
-  .morph-in--wait,
-  .morph-in--wait .morph-in__text {
-    animation-play-state: paused;
+    animation: morph-in-text 0.85s linear backwards;
   }
 }
 

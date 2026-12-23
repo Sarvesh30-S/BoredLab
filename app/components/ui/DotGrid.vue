@@ -226,7 +226,9 @@ onMounted(() => {
   gl.bindVertexArray(null)
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const view = { width: 0, height: 0, left: 0, top: 0, ratio: 1 }
+  // Past 1728px the whole pattern grows with the window: the engine works in
+  // unscaled units, `scale` is how many CSS pixels one of them covers.
+  const view = { width: 0, height: 0, left: 0, top: 0, ratio: 1, scale: 1 }
   const grid = { count: 0, cols: 1, rows: 1, cell: 1, centerX: 0, centerY: 0, reach: 1 }
   let rest = new Float32Array(0)
   let offset = new Float32Array(0)
@@ -340,9 +342,10 @@ onMounted(() => {
   const resize = () => {
     const rect = canvas.getBoundingClientRect()
     const ratio = Math.min(props.dpr ?? window.devicePixelRatio ?? 1, 2)
+    const scale = Math.max(1, window.innerWidth / 1728)
     const width = Math.max(1, Math.round(rect.width))
     const height = Math.max(1, Math.round(rect.height))
-    Object.assign(view, { width, height, left: rect.left, top: rect.top, ratio })
+    Object.assign(view, { width: width / scale, height: height / scale, left: rect.left, top: rect.top, ratio, scale })
     canvas.width = Math.round(width * ratio)
     canvas.height = Math.round(height * ratio)
     rebuild()
@@ -526,7 +529,7 @@ onMounted(() => {
     const rect = canvas.getBoundingClientRect()
     view.left = rect.left
     view.top = rect.top
-    return [event.clientX - rect.left, event.clientY - rect.top] as const
+    return [(event.clientX - rect.left) / view.scale, (event.clientY - rect.top) / view.scale] as const
   }
 
   const onMove = (event: PointerEvent) => {

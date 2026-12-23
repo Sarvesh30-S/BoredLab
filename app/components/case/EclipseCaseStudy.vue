@@ -279,7 +279,7 @@ const onDropLeave = (el: Element, done: () => void) => {
       <div class="ec-tables-grid">
         <div>
           <p class="ec-table-head">
-            <span>/ Films</span>
+            <span class="ec-meta-label">The films</span>
             <span>{{ totalRuntime }} total</span>
           </p>
           <div v-for="f in filmSummaries" :key="f.n" class="ec-table-row">
@@ -294,7 +294,7 @@ const onDropLeave = (el: Element, done: () => void) => {
 
         <div>
           <p class="ec-table-head">
-            <span>/ Approval sheets</span>
+            <span class="ec-meta-label">Approval sheets</span>
             <span>72 pages</span>
           </p>
           <div v-for="s in sheets" :key="s.n" class="ec-table-row">
@@ -366,7 +366,7 @@ const onDropLeave = (el: Element, done: () => void) => {
         </figure>
 
         <div class="ec-films-overview">
-          <p class="ec-eyebrow">/ Overview</p>
+          <h3 class="ec-meta-label">Overview</h3>
           <p class="ec-films-overview__copy">{{ project.overview }}</p>
         </div>
       </div>
@@ -461,7 +461,7 @@ const onDropLeave = (el: Element, done: () => void) => {
         </div>
       </div>
 
-      <p class="ec-eyebrow ec-mb-16">/ Colour rules</p>
+      <p class="ec-meta-label ec-mb-16">Colour rules</p>
       <div class="ec-rules-grid">
         <div v-for="(r, idx) in p.concept.rules" :key="r.term" class="ec-rule-card">
           <div
@@ -480,7 +480,7 @@ const onDropLeave = (el: Element, done: () => void) => {
         </div>
       </div>
 
-      <p class="ec-eyebrow ec-mb-16">/ Script · 30 sec · 9 beats</p>
+      <p class="ec-meta-label ec-mb-16">Script: 9 beats in 30 seconds</p>
       <div class="ec-script-table">
         <div v-for="sc in p.storyboard" :key="`scr-${sc.n}`" class="ec-script-row">
           <span class="ec-script-row__tc">{{ sc.tc }}</span>
@@ -1772,6 +1772,170 @@ const onDropLeave = (el: Element, done: () => void) => {
 
   .ec-films-overview {
     padding: 2.4rem 0 0;
+  }
+}
+
+/* Reading order at a glance: bold headings, smaller and softer text under them. */
+.ec-meta-label,
+.ec-brief-grid .ec-eyebrow,
+.ec-rule-col .ec-eyebrow,
+.ec-loc-item__notes .ec-eyebrow {
+  color: #0b0b0b;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-bottom: 0.8rem;
+  text-transform: none;
+}
+
+.ec-table-head {
+  align-items: baseline;
+}
+
+.ec-table-head .ec-meta-label,
+.ec-films-overview .ec-meta-label {
+  margin-bottom: 0;
+}
+
+.ec-meta-label.ec-mb-16 {
+  margin-bottom: 1.6rem;
+}
+
+.ec-meta-val,
+.ec-brief-copy,
+.ec-body-copy,
+.ec-loc-note,
+.ec-head-split__copy,
+.ec-films-overview__copy {
+  color: rgba(11, 11, 11, 0.72);
+  font-size: 1.7rem;
+  line-height: 1.5;
+}
+
+.ec-films-overview__copy {
+  max-width: 58ch;
+}
+
+.ec-stat__label {
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-transform: none;
+}
+
+.ec-stat__note {
+  color: rgba(11, 11, 11, 0.65);
+  font-size: 1.4rem;
+  line-height: 1.3;
+}
+
+.ec-table-row__title,
+.ec-film-name,
+.ec-index-row__title,
+.ec-display,
+.ec-h2 {
+  font-weight: 600;
+}
+
+.ec-table-row__sub {
+  color: rgba(11, 11, 11, 0.65);
+  font-weight: 400;
+}
+
+@media (max-width: 767px) {
+  .ec-intro {
+    padding-bottom: 7.2rem;
+    padding-top: 4.8rem;
+  }
+
+  .ec-section {
+    padding-bottom: 8.8rem;
+  }
+
+  .ec-lead {
+    margin-bottom: 4.8rem;
+  }
+
+  .ec-meta-grid {
+    gap: 0;
+    padding-top: 0;
+  }
+
+  .ec-meta-grid > div {
+    padding: 1.6rem 0;
+  }
+
+  .ec-meta-grid > div + div {
+    border-top: 1px solid rgba(11, 11, 11, 0.16);
+  }
+
+  .ec-meta-grid .ec-meta-label {
+    margin-bottom: 0.4rem;
+  }
+
+  .ec-meta-val {
+    font-size: 1.6rem;
+  }
+
+  .ec-display {
+    margin-bottom: 2.8rem;
+  }
+
+  .ec-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ec-stat {
+    min-height: 15rem;
+  }
+
+  .ec-stat__num {
+    font-size: 6.4rem;
+  }
+
+  .ec-tables-grid {
+    margin-top: 4.8rem;
+  }
+
+  .ec-section > .ec-head-split {
+    gap: 0;
+    margin-bottom: 3.2rem;
+  }
+
+  .ec-index-row {
+    gap: 0.3rem 1.2rem;
+    grid-template-columns: 2rem minmax(0, 1fr) 1.6rem;
+    padding: 1.5rem 0.8rem;
+  }
+
+  .ec-index-row__desc {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .ec-index-row__arrow {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* Keeps each film's name with its own picture. */
+  .ec-films-grid {
+    row-gap: 3.2rem;
+  }
+
+  .ec-film-hero {
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .ec-index-row:hover .ec-index-row__title,
+  .ec-index-row.is-open .ec-index-row__title {
+    transform: none;
   }
 }
 </style>

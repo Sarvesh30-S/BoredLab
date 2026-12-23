@@ -574,7 +574,7 @@ onBeforeUnmount(() => {
 }
 
 .desk-nav__link {
-  font-size: clamp(1.2rem, 0.75vw, 1.5rem);
+  font-size: max(1.2rem, 0.75vw);
   font-weight: 500;
   letter-spacing: 0.08em;
   line-height: 1;
@@ -608,8 +608,8 @@ onBeforeUnmount(() => {
 }
 
 .dot--6 {
-  height: 0.6rem;
-  width: 0.6rem;
+  height: max(0.6rem, 0.35vw);
+  width: max(0.6rem, 0.35vw);
 }
 
 /* Phone menu: closed links stay out of the keyboard tab order. */

@@ -61,18 +61,23 @@ useScrollTrigger(
   <section class="making">
     <div ref="rootRef" class="making__scroll">
       <div class="making__stage gutters">
-        <h2 class="making__words">
-          <span
-            v-for="(s, i) in stages"
-            :key="s.word"
-            class="making__word"
-            :class="{ 'is-on': active >= i }"
-          >{{ s.word }}</span>
-        </h2>
+        <div class="making__head">
+          <h2 class="making__words">
+            <span
+              v-for="(s, i) in stages"
+              :key="s.word"
+              class="making__word"
+              :class="{ 'is-on': active >= i }"
+            >{{ s.word }}</span>
+          </h2>
+          <p class="making__what">
+            Follow one shot from our <b>Eclipse Solaire</b> sunscreen film, from script to screen.
+          </p>
+        </div>
 
         <div class="making__frame">
           <div class="making__layer making__script">
-            <p class="making__scene">Scene 07. The Pink Trail</p>
+            <p class="making__scene">What the script says</p>
             <p class="making__text">
               Down a broad flight of painted steps: colour fills each riser behind her, from the
               top step down.
@@ -118,7 +123,6 @@ useScrollTrigger(
 
 <style scoped>
 .making {
-  background-color: var(--c-paper);
   position: relative;
 }
 
@@ -342,6 +346,43 @@ useScrollTrigger(
 
   .making__layer:nth-child(3) {
     --wipe: 50%;
+  }
+}
+
+/* Tells a first-time visitor what they are looking at. */
+.making__what {
+  font-size: 1.7rem;
+  line-height: 1.4;
+  padding-top: 1.6rem;
+}
+
+.making__what b {
+  font-weight: 600;
+}
+
+.making__scene {
+  font-weight: 600;
+}
+
+.making__words,
+.making__more-title {
+  font-weight: 600;
+}
+
+.making__para {
+  color: color-mix(in srgb, var(--c-ink) 72%, transparent);
+}
+
+@media (min-width: 1024px) {
+  .making__head {
+    align-self: start;
+  }
+
+  .making__what {
+    font-size: 1.25vw;
+    max-width: 25vw;
+    padding-top: 1.6vw;
+    padding-bottom: 1.4vw;
   }
 }
 </style>

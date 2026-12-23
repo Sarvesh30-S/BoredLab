@@ -79,7 +79,7 @@ onMounted(async () => {
   pointer-events: none;
   position: absolute;
   right: 0.8rem;
-  top: 24%;
+  top: var(--card-top, 24%);
 }
 
 @media (min-width: 1024px) {

@@ -159,7 +159,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sketch {
-  background-color: var(--c-paper);
   padding-bottom: 6rem;
   padding-top: 11rem;
   position: relative;

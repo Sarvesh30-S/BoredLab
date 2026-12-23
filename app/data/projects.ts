@@ -78,7 +78,7 @@ const INPUT: ProjectInput[] = [
     overview:
       'Designed before it was generated: scene-by-scene storyboards fixed the colour shift, paired with six full-bloom locations and front/back/portrait character looks.',
     assignment: 'Develop a brand film, vertical creative concepts and product films for the sunscreen range.',
-    created: '1 Brand Film (16:9) | 2 Vertical Concepts + 2 Vertical Product Films (9:16).',
+    created: 'One widescreen brand film, two vertical concept films and two vertical product films.',
     approach:
       'Concept, visual direction, character and location design, storyboard, scene generation, and post-production.',
     credits: [

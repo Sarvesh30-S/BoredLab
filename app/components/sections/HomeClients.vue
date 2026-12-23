@@ -16,7 +16,7 @@ const clients = [
 
 <template>
   <section class="home-clients">
-    <p class="section-title gutters p7 ttu fw440">/ CLIENTS + PARTNERS</p>
+    <h2 class="section-title gutters">Clients and partners</h2>
     <RulerCarousel :items="clients" />
   </section>
 </template>
@@ -24,7 +24,7 @@ const clients = [
 <style scoped>
 .home-clients {
   background-color: transparent;
-  padding-top: 12rem;
+  padding-top: 8rem;
   position: relative;
   z-index: 1;
 }
@@ -44,6 +44,19 @@ const clients = [
 @media (min-width: 1024px) {
   .section-title {
     padding-bottom: 0.92593vw;
+  }
+}
+
+.section-title {
+  font-size: 2.2rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+@media (min-width: 1024px) {
+  .section-title {
+    font-size: 1.85185vw;
   }
 }
 </style>

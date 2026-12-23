@@ -17,7 +17,7 @@ onMounted(() => setTheme('dark'))
 
 <style scoped>
 .route-about {
-  background-color: var(--c-paper);
+  background-color: transparent; /* the shared dot pattern shows through */
   overflow-x: clip;
   position: relative;
   z-index: 1;

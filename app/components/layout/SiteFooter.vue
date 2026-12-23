@@ -132,7 +132,7 @@ useScrollTrigger(
     <!-- Stitched Seam Marquee directly against the bottom of the section above (ReelPlayer) -->
     <div class="footer-marquee" aria-hidden="true">
       <div class="footer-marquee__track">
-        <div v-for="copy in 2" :key="copy" class="footer-marquee__group">
+        <div v-for="copy in 6" :key="copy" class="footer-marquee__group">
           <template v-for="(item, idx) in marqueeItems" :key="`${copy}-${idx}`">
             <span class="footer-marquee__text">{{ item }}</span>
             <span class="footer-marquee__star" :class="{ 'footer-marquee__star--soft': idx % 2 === 1 }">✦</span>
@@ -351,7 +351,7 @@ useScrollTrigger(
     transform: translateX(0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translateX(calc(-100% / 6)); /* one of the six copies */
   }
 }
 
@@ -760,5 +760,123 @@ useScrollTrigger(
 
 .footer-top-btn:hover .footer-top-btn__icon {
   transform: translateY(-0.3rem);
+}
+
+/* Wide screens: everything grows with the window, like the logo and header. */
+@media (min-width: 1728px) {
+  .footer-marquee {
+    padding: 0.608vw 0;
+  }
+
+  .footer-marquee__track,
+  .footer-pill--secondary,
+  .footer-bottom__copy {
+    font-size: 0.75vw;
+  }
+
+  .footer-marquee__group {
+    gap: 1.62vw;
+    padding: 0 0.81vw;
+  }
+
+  .footer-shell {
+    padding-top: calc(3.5vw + 1.968vw);
+  }
+
+  .footer-center {
+    margin-top: 2.604vw;
+    max-width: 60.185vw;
+    padding: 0 1.157vw;
+  }
+
+  .footer-heading {
+    font-size: 9vw;
+    margin-bottom: 2.546vw;
+  }
+
+  .footer-links {
+    gap: 0.81vw;
+  }
+
+  .footer-links__row--primary {
+    gap: 0.694vw;
+  }
+
+  .footer-links__row--secondary {
+    gap: 0.521vw;
+    margin-top: 0.231vw;
+  }
+
+  .footer-pill--primary {
+    font-size: 1.157vw;
+    gap: 0.521vw;
+    padding: 0.694vw 1.273vw;
+  }
+
+  .footer-pill--secondary {
+    padding: 0.492vw 0.926vw;
+  }
+
+  .footer-pill__dot {
+    height: 0.347vw;
+    width: 0.347vw;
+  }
+
+  .footer-pill__icon,
+  .footer-top-btn__icon {
+    height: 1.042vw;
+    width: 1.042vw;
+  }
+
+  .footer-pill__arrow {
+    height: 0.752vw;
+    width: 0.868vw;
+  }
+
+  .footer-eyebrow {
+    font-size: 0.666vw;
+  }
+
+  .footer-links__row--nav {
+    gap: 0.694vw;
+    grid-template-columns: repeat(3, 13.889vw);
+    width: 100%;
+  }
+
+  .footer-nav-card {
+    border-radius: 0.81vw;
+    gap: 0.289vw;
+    padding: 1.042vw 1.157vw;
+  }
+
+  .footer-nav-card__top {
+    margin-bottom: 0.347vw;
+  }
+
+  .footer-nav-card__num {
+    font-size: 0.694vw;
+  }
+
+  .footer-nav-card__arrow {
+    height: 0.81vw;
+    width: 0.926vw;
+  }
+
+  .footer-nav-card__label {
+    font-size: 1.852vw;
+  }
+
+  .footer-nav-card__sub {
+    font-size: 0.723vw;
+  }
+
+  .footer-bottom {
+    padding: 0 2.546vw 1.62vw;
+  }
+
+  .footer-top-btn {
+    height: 2.546vw;
+    width: 2.546vw;
+  }
 }
 </style>

@@ -44,8 +44,9 @@ const isVisible = ref(true)
 const viewportWidth = ref(1200)
 const isMobile = ref(false)
 
-const itemWidth = computed(() => (isMobile.value ? 210 : 380))
-const itemGap = computed(() => (isMobile.value ? 28 : 88))
+// Phones: sized to the screen, so the active mark and both neighbours fit.
+const itemWidth = computed(() => (isMobile.value ? Math.round(viewportWidth.value * 0.3) : 380))
+const itemGap = computed(() => (isMobile.value ? Math.round(viewportWidth.value * 0.055) : 88))
 const step = computed(() => itemWidth.value + itemGap.value)
 
 const targetXFor = (idx: number) =>
@@ -117,7 +118,7 @@ const scheduleAuto = () => {
   }
   if (props.autoPlayMs <= 0 || isReduced()) return
   autoTimer = window.setInterval(() => {
-    if (isVisible.value && !isResetting.value && n.value > 1) {
+    if (isVisible.value && !swiping && !isResetting.value && n.value > 1) {
       goTo(activeIndex.value + 1, false)
     }
   }, props.autoPlayMs)
@@ -162,13 +163,29 @@ const onPointerDown = (e: PointerEvent) => {
   swiping = true
 }
 
+// Touch: the row follows the finger, then settles on the nearest mark.
+const onPointerMove = (e: PointerEvent) => {
+  if (!swiping || e.pointerType === 'mouse' || !trackRef.value) return
+  const dx = Math.max(-step.value, Math.min(step.value, e.clientX - swipeStartX))
+  gsap.killTweensOf(trackRef.value)
+  gsap.set(trackRef.value, { x: targetXFor(activeIndex.value) + dx })
+}
+
 const onPointerUp = (e: PointerEvent) => {
   if (!swiping) return
   swiping = false
   const dx = e.clientX - swipeStartX
   if (Math.abs(dx) > 36) {
     goTo(activeIndex.value + (dx < 0 ? 1 : -1))
+  } else if (e.pointerType !== 'mouse') {
+    animateTo(activeIndex.value)
   }
+}
+
+const onPointerCancel = () => {
+  if (!swiping) return
+  swiping = false
+  animateTo(activeIndex.value)
 }
 
 const measure = () => {
@@ -244,8 +261,9 @@ onBeforeUnmount(() => {
         ref="viewportRef"
         class="ruler-carousel__viewport"
         @pointerdown="onPointerDown"
+        @pointermove.passive="onPointerMove"
         @pointerup="onPointerUp"
-        @pointercancel="swiping = false"
+        @pointercancel="onPointerCancel"
       >
         <div
           ref="trackRef"
@@ -314,7 +332,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 767px) {
   .ruler-carousel__stage {
-    height: 15.5rem;
+    height: 13rem;
   }
 }
 
@@ -415,7 +433,7 @@ onBeforeUnmount(() => {
   filter: grayscale(1);
   height: auto;
   transition: filter 0.35s ease;
-  width: calc(var(--logo-w) * 8.4rem);
+  width: calc(var(--logo-w) * 16vw);
 }
 
 .ruler-carousel__item:hover .ruler-carousel__logo,
@@ -425,6 +443,17 @@ onBeforeUnmount(() => {
 
 .ruler-carousel__item.is-instant .ruler-carousel__logo {
   transition: none;
+}
+
+@media (max-width: 767px) {
+  .ruler-carousel__viewport {
+    mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  }
+
+  .ruler-carousel__item {
+    transform: scale(0.6);
+  }
 }
 
 @media (min-width: 768px) {

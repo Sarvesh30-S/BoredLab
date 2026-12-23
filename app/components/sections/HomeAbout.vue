@@ -42,7 +42,13 @@ const studioStages: StudioStage[] = [
   },
 ]
 
-const activeStageIdx = ref<number | null>(null)
+// Each stage opens and closes on its own.
+const openStages = ref<number[]>([])
+const toggleStage = (idx: number) => {
+  openStages.value = openStages.value.includes(idx)
+    ? openStages.value.filter((i) => i !== idx)
+    : [...openStages.value, idx]
+}
 
 const nuxtApp = useNuxtApp()
 // The section's height changed: keep the scroll scenes below it in place.
@@ -53,32 +59,39 @@ const onStageSettled = (event: TransitionEvent) => {
 }
 
 useScrollTrigger(
-  ({ gsap }) => {
+  ({ gsap, mm }) => {
     if (!figsWrapperRef.value || figRefs.value.length < 2) return
     const firstFig = figRefs.value[0]
     const lastFig = figRefs.value[figRefs.value.length - 1]
     if (!firstFig || !lastFig) return
 
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: figsWrapperRef.value,
-        start: 'top 102%',
-        end: 'top 15%',
-        scrub: true,
-      },
-    })
+    const collage = (first: [gsap.TweenVars, gsap.TweenVars], last: [gsap.TweenVars, gsap.TweenVars]) => {
+      gsap
+        .timeline({
+          scrollTrigger: {
+            trigger: figsWrapperRef.value,
+            start: 'top 102%',
+            end: 'top 15%',
+            scrub: true,
+          },
+        })
+        .fromTo(firstFig, first[0], { ...first[1], ease: 'power1.inOut' }, 0)
+        .fromTo(lastFig, last[0], { ...last[1], ease: 'power1.inOut' }, 0)
+    }
 
-    tl.fromTo(
-      firstFig,
-      { xPercent: -45, yPercent: 20, rotate: 4.89 },
-      { xPercent: 0, yPercent: 0, rotate: 0, ease: 'power1.inOut' },
-      0,
-    ).fromTo(
-      lastFig,
-      { xPercent: 25, yPercent: 0, rotate: 8 },
-      { xPercent: 45, yPercent: -10, rotate: 4.89, ease: 'power1.inOut' },
-      0,
-    )
+    mm.add('(min-width: 1024px)', () => {
+      collage(
+        [{ xPercent: -45, yPercent: 20, rotate: 4.89 }, { xPercent: 0, yPercent: 0, rotate: 0 }],
+        [{ xPercent: 25, yPercent: 0, rotate: 8 }, { xPercent: 45, yPercent: -10, rotate: 4.89 }],
+      )
+    })
+    // Phones: the photos are placed by CSS and only drift, so neither leaves the screen.
+    mm.add('(max-width: 1023px)', () => {
+      collage(
+        [{ xPercent: 0, yPercent: 14, rotate: 2 }, { xPercent: 0, yPercent: 0, rotate: 0 }],
+        [{ xPercent: -14, yPercent: 8, rotate: 6 }, { xPercent: 0, yPercent: 0, rotate: 4 }],
+      )
+    })
   },
   { scope: sectionRef },
 )
@@ -104,7 +117,7 @@ useScrollTrigger(
       </div>
 
       <div class="home-about__content">
-        <p class="section-title p7 ttu fw440">/ AI PRODUCTION ENVIRONMENT</p>
+        <h3 class="home-about__head">How we work</h3>
         <div class="p2 home-about__copy">
           <p>
             Every film is directed inside our AI studio environment, storyboarded scene by scene,
@@ -115,7 +128,7 @@ useScrollTrigger(
 
         <div class="director-slate">
           <div class="director-slate__meta p7 ttu fw440">
-            <span>/ PRODUCTION SCOPE</span>
+            <h3 class="home-about__head">Production scope</h3>
             <span>0{{ studioStages.length }} stages</span>
           </div>
 
@@ -123,14 +136,14 @@ useScrollTrigger(
             v-for="(stage, idx) in studioStages"
             :key="stage.num"
             class="slate-row"
-            :class="{ 'is-active': activeStageIdx === idx }"
+            :class="{ 'is-active': openStages.includes(idx) }"
           >
             <button
               type="button"
               class="slate-row__head"
-              :aria-expanded="activeStageIdx === idx"
+              :aria-expanded="openStages.includes(idx)"
               :aria-controls="`stage-${stage.num}`"
-              @click="activeStageIdx = activeStageIdx === idx ? null : idx"
+              @click="toggleStage(idx)"
             >
               <span class="slate-row__num p7 fw440">{{ stage.num }}</span>
               <span class="slate-row__title">{{ stage.title }}</span>
@@ -141,7 +154,7 @@ useScrollTrigger(
             <div
               :id="`stage-${stage.num}`"
               class="slate-row__body"
-              :inert="activeStageIdx !== idx"
+              :inert="!openStages.includes(idx)"
               @transitionend="onStageSettled"
             >
               <div class="slate-row__clip">
@@ -233,8 +246,23 @@ useScrollTrigger(
 }
 
 @media (max-width: 1023px) {
-  .home-about__fig :deep(.media-slot) {
-    transform: translate(-30%);
+  .home-about__header {
+    padding-bottom: 7.2rem;
+  }
+
+  .home-about__figs {
+    grid-column: 1 / -1;
+  }
+
+  .home-about__fig:first-child {
+    margin-top: 5.6rem;
+    width: 70%;
+  }
+
+  .home-about__fig:not(:first-child) {
+    left: auto;
+    right: 3.5%;
+    width: 64%;
   }
 }
 
@@ -481,6 +509,79 @@ useScrollTrigger(
 @media (min-width: 1024px) {
   .home-about__author {
     padding-left: 0.86806vw;
+  }
+}
+
+/* Phones: the shared type sizes are too large for this much text. */
+@media (max-width: 767px) {
+  .home-about__copy {
+    font-size: 1.8rem;
+    line-height: 1.3;
+    padding-bottom: 4.8rem;
+  }
+
+  .slate-row__title {
+    font-size: 1.9rem;
+    letter-spacing: -0.025em;
+  }
+
+  .slate-row__summary {
+    font-size: 1.5rem;
+  }
+
+  .home-about__quote {
+    font-size: 2.4rem;
+    line-height: 1;
+  }
+}
+
+/* Bold headings, softer text under them. */
+.home-about__head {
+  font-size: 2.2rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  text-transform: none;
+}
+
+.home-about__content > .home-about__head {
+  padding-bottom: 1.2rem;
+}
+
+.director-slate__meta {
+  align-items: baseline;
+}
+
+.home-about__copy,
+.slate-row__summary {
+  color: color-mix(in srgb, var(--c-ink) 72%, transparent);
+  font-weight: 400;
+}
+
+.slate-row__title,
+.home-about__quote {
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .home-about__copy {
+    font-size: 1.7rem;
+    line-height: 1.45;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-about__head {
+    font-size: 1.85185vw;
+  }
+
+  .home-about__copy {
+    font-size: 1.25vw;
+    line-height: 1.45;
+  }
+
+  .slate-row__title {
+    font-size: 1.5vw;
   }
 }
 </style>

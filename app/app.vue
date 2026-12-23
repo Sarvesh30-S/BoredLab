@@ -11,6 +11,7 @@ const heroBuffered = useState<boolean>('boredlab-hero-buffered', () => false)
 const introDoneState = useState<boolean>('boredlab-intro-done', () => false)
 const initialHomeHandled = useState<boolean>('boredlab-initial-home-handled', () => false)
 const showDotGrid = ref(false)
+const heroCoversPage = useState<boolean>('hero-covers-page', () => false)
 let dotGridTimer = 0
 
 if (import.meta.client) {
@@ -97,6 +98,7 @@ watch(
         :fade="0.15"
         :opacity="0.45"
         :intro="true"
+        :paused="heroCoversPage"
       />
     </div>
     <SiteHeader />
