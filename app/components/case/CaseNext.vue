@@ -11,27 +11,33 @@ const cardRef = ref<HTMLElement | null>(null)
 useScrollTrigger(
   ({ gsap }) => {
     if (!footerRef.value || !cardRef.value) return
-    gsap.fromTo(
-      cardRef.value,
-      {
-        xPercent: -6,
-        yPercent: 24,
-        rotate: -14,
-        transformOrigin: '100% 0%',
-      },
-      {
-        xPercent: -2,
-        yPercent: -6,
-        rotate: -8,
-        ease: 'none',
+    // The next film is seen on its own first; the title sheet slides over it a
+    // moment after the visitor reaches the bottom, and leaves when they go up.
+    gsap
+      .timeline({
         scrollTrigger: {
           trigger: footerRef.value,
-          start: 'top bottom',
-          end: 'bottom bottom',
-          scrub: true,
+          start: 'bottom bottom+=60',
+          toggleActions: 'play none none reverse',
         },
-      },
-    )
+      })
+      .fromTo(
+        cardRef.value,
+        {
+          xPercent: -6,
+          yPercent: 104,
+          rotate: -14,
+          transformOrigin: '100% 0%',
+        },
+        {
+          xPercent: -2,
+          yPercent: -6,
+          rotate: -8,
+          duration: 1,
+          ease: 'power3.out',
+        },
+        0.4,
+      )
   },
   { scope: footerRef },
 )

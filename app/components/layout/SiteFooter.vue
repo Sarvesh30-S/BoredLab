@@ -879,4 +879,53 @@ useScrollTrigger(
     width: 2.546vw;
   }
 }
+
+/* "Where Next" on phones: sized so the title, three cards and credits all fit
+   the sheet with air between them. */
+@media (max-width: 767px) {
+  .footer-eyebrow {
+    font-size: 1.1rem;
+    letter-spacing: 0.16em;
+    margin-bottom: 1.2rem;
+  }
+
+  .footer-eyebrow + .footer-heading {
+    font-size: 4.4rem;
+    line-height: 1;
+    margin-bottom: 2rem;
+  }
+
+  .footer-links__row--nav {
+    gap: 0.8rem;
+  }
+
+  .footer-nav-card {
+    border-radius: 1.2rem;
+    gap: 0.3rem;
+    padding: 1.2rem 1.6rem 1.3rem;
+  }
+
+  .footer-nav-card__top {
+    margin-bottom: 0.2rem;
+  }
+
+  .footer-nav-card__num {
+    font-size: 1.1rem;
+  }
+
+  .footer-nav-card__arrow {
+    height: 1.2rem;
+    width: 1.4rem;
+  }
+
+  .footer-nav-card__label {
+    font-size: 2rem;
+    font-weight: 600;
+  }
+
+  .footer-nav-card__sub {
+    font-size: 1.3rem;
+    line-height: 1.3;
+  }
+}
 </style>
