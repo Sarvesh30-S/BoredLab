@@ -49,8 +49,7 @@ const resolveMediaUrl = (url: string | null | undefined): string | null => {
   if (
     normalizedMediaBase.value &&
     url.startsWith('/media/work/') &&
-    url.endsWith('.mp4') &&
-    !url.includes('upstox-us-stock')
+    url.endsWith('.mp4')
   ) {
     // GitHub Releases serves assets flat by filename under /releases/download/<tag>/
     if (normalizedMediaBase.value.includes('/releases/download/')) {
