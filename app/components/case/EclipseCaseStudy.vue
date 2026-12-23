@@ -379,6 +379,7 @@ const onDropLeave = (el: Element, done: () => void) => {
         <h2 class="ec-display">The Process</h2>
         <p class="ec-head-split__copy">
           Every frame of the film was designed, cast, dressed and approved before a single shot was generated. Here is every stage, in order.
+          <span class="ec-hint">Tap any stage to see inside.</span>
         </p>
       </div>
       <div class="ec-index-list">
@@ -1936,6 +1937,75 @@ const onDropLeave = (el: Element, done: () => void) => {
   .ec-index-row:hover .ec-index-row__title,
   .ec-index-row.is-open .ec-index-row__title {
     transform: none;
+  }
+}
+
+/* Phone and tablet have no hover to show a row opens, so it carries a plus
+   (a cross while open, as in Production scope) and answers the finger. */
+.ec-hint {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .ec-hint {
+    color: var(--c-ink);
+    display: block;
+    font-weight: 600;
+    padding-top: 0.8rem;
+  }
+
+  .ec-index-row {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .ec-index-row:active {
+    background-color: var(--c-canvas);
+  }
+
+  .ec-index-row__arrow {
+    align-self: center;
+    font-size: 0;
+    height: 1.8rem;
+    justify-self: end;
+    width: 1.8rem;
+  }
+
+  .ec-index-row.is-open .ec-index-row__arrow {
+    opacity: 1;
+    transform: rotate(45deg);
+  }
+
+  .ec-index-row__arrow::before,
+  .ec-index-row__arrow::after {
+    background: currentColor;
+    content: '';
+    height: 0.2rem;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: calc(50% - 0.1rem);
+  }
+
+  .ec-index-row__arrow::after {
+    transform: rotate(90deg);
+  }
+}
+
+@media (max-width: 767px) {
+  .ec-index-row {
+    grid-template-columns: 2rem minmax(0, 1fr) 1.8rem;
+  }
+
+  .ec-index-row__arrow {
+    grid-row: 1 / 3;
+  }
+}
+
+/* Touch screens keep :hover after a tap: a closed row must not stay yellow. */
+@media (hover: none) {
+  .ec-index-row:hover:not(.is-open)::before {
+    transform: scaleX(0);
   }
 }
 </style>

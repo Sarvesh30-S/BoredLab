@@ -61,19 +61,17 @@ useScrollTrigger(
   <section class="making">
     <div ref="rootRef" class="making__scroll">
       <div class="making__stage gutters">
-        <div class="making__head">
-          <h2 class="making__words">
-            <span
-              v-for="(s, i) in stages"
-              :key="s.word"
-              class="making__word"
-              :class="{ 'is-on': active >= i }"
-            >{{ s.word }}</span>
-          </h2>
-          <p class="making__what">
-            Follow one shot from our <b>Eclipse Solaire</b> sunscreen film, from script to screen.
-          </p>
-        </div>
+        <p class="making__what">
+          Follow one shot from our Eclipse Solaire sunscreen film, from script to screen.
+        </p>
+        <h2 class="making__words">
+          <span
+            v-for="(s, i) in stages"
+            :key="s.word"
+            class="making__word"
+            :class="{ 'is-on': active >= i }"
+          >{{ s.word }}</span>
+        </h2>
 
         <div class="making__frame">
           <div class="making__layer making__script">
@@ -259,30 +257,42 @@ useScrollTrigger(
 
 @media (min-width: 1024px) {
   .making__stage {
-    column-gap: 3vw;
-    grid-template-columns: minmax(0, 1fr) min(58vw, 124svh);
-    grid-template-rows: auto auto;
+    /* Always the full column wide; short windows trim its height instead */
+    --shot-h: min(37.125vw, 63svh);
+
+    column-gap: 2.4vw;
+    grid-template-columns: minmax(0, 1fr) 66vw;
+    grid-template-rows: auto auto auto;
     padding-top: 3vw;
     row-gap: 0;
   }
 
+  .making__what {
+    grid-column: 1 / -1;
+  }
+
+  /* Capitals level with the top of the shot, last line with its bottom */
   .making__words {
     align-self: start;
-    font-size: 8.4vw;
+    font-size: min(8.2vw, var(--shot-h) * 0.255);
+    margin-top: -0.067em;
   }
 
   .making__frame {
+    aspect-ratio: auto;
     grid-column: 2;
-    grid-row: 1 / 3;
+    grid-row: 2 / 4;
+    height: var(--shot-h);
   }
 
   .making__copy {
     align-self: end;
+    margin-bottom: -0.35vw;
   }
 
   .making__para {
     font-size: 1.25vw;
-    max-width: 25vw;
+    max-width: 28vw;
   }
 
   .making__script {
@@ -351,13 +361,10 @@ useScrollTrigger(
 
 /* Tells a first-time visitor what they are looking at. */
 .making__what {
-  font-size: 1.7rem;
-  line-height: 1.4;
-  padding-top: 1.6rem;
-}
-
-.making__what b {
+  font-size: 1.9rem;
   font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .making__scene {
@@ -374,15 +381,10 @@ useScrollTrigger(
 }
 
 @media (min-width: 1024px) {
-  .making__head {
-    align-self: start;
-  }
-
   .making__what {
-    font-size: 1.25vw;
-    max-width: 25vw;
-    padding-top: 1.6vw;
-    padding-bottom: 1.4vw;
+    font-size: 2.1vw;
+    letter-spacing: -0.03em;
+    padding-bottom: 2.4vw;
   }
 }
 </style>

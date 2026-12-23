@@ -170,6 +170,7 @@ const onPanelSettled = (event: TransitionEvent) => {
         <h2 class="fc-display">The Process</h2>
         <p class="fc-copy">
           {{ content.processIntro }}
+          <span class="fc-hint">Tap any stage to see inside.</span>
         </p>
       </div>
 
@@ -974,6 +975,68 @@ const onPanelSettled = (event: TransitionEvent) => {
   .fc-step__row:hover .fc-step__title,
   .is-open .fc-step__title {
     transform: none;
+  }
+}
+
+/* Phone and tablet have no hover to show a row opens, so it carries a plus
+   (a cross while open, as in Production scope) and answers the finger. */
+.fc-hint {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .fc-hint {
+    color: var(--c-ink);
+    display: block;
+    font-weight: 600;
+    padding-top: 0.8rem;
+  }
+
+  .fc-step__row {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .fc-step__row:active {
+    background-color: var(--c-canvas);
+  }
+
+  .fc-step__arrow {
+    align-self: center;
+    font-size: 0;
+    height: 1.8rem;
+    justify-self: end;
+    width: 1.8rem;
+  }
+
+  .is-open .fc-step__arrow {
+    opacity: 1;
+    transform: rotate(45deg);
+  }
+
+  .fc-step__arrow::before,
+  .fc-step__arrow::after {
+    background: currentColor;
+    content: '';
+    height: 0.2rem;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: calc(50% - 0.1rem);
+  }
+
+  .fc-step__arrow::after {
+    transform: rotate(90deg);
+  }
+}
+
+@media (max-width: 767px) {
+  .fc-step__row {
+    grid-template-columns: 2rem minmax(0, 1fr) 1.8rem;
+  }
+
+  .fc-step__arrow {
+    grid-row: 1 / 3;
   }
 }
 </style>
